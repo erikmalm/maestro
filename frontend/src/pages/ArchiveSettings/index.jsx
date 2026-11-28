@@ -79,6 +79,14 @@ export default function ArchiveSettings({
             {[
               ["Archive write availability", readiness],
               ["Indexed sources", count(status.indexed_count)],
+              ["Recorded logical archive bytes", count(status.archive_bytes)],
+              [
+                "Private index file bytes (logical)",
+                count(status.private_index_file_bytes),
+              ],
+              ["Local archive allocation", "Not measured"],
+              ["Staging allocation", "Not measured"],
+              ["Cloud quota", "Unknown"],
               ...(editable
                 ? [
                     [
@@ -88,10 +96,6 @@ export default function ArchiveSettings({
                           ? "All eligible public sources"
                           : `Approved sources only (${count(config.public_sources.length)})`
                         : "Unavailable",
-                    ],
-                    [
-                      "Recorded logical archive bytes",
-                      count(status.archive_bytes),
                     ],
                     ["Archive items", count(status.archive_items)],
                     ["Maximum source bytes", count(config?.max_source_bytes)],
@@ -117,6 +121,11 @@ export default function ArchiveSettings({
               </div>
             ))}
           </dl>
+          <p className="form-note">
+            Logical file sizes do not show disk allocation. Recorded archive
+            bytes include temporary files. Cloud quota and upload completion are
+            unknown.
+          </p>
           {editable && (
             <p className="form-note">
               Automatic search capture is planned; the archive may be empty.
