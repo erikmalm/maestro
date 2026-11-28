@@ -1,10 +1,11 @@
 """No-inference checks for the isolated, seeded final-review trial."""
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 from copy import deepcopy
 import io
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -35,7 +36,7 @@ class ResearchFinalReviewQualityTests(unittest.TestCase):
         self.assertIn("42", wrong["sources"][0]["quote"])
         self.assertIn("43", wrong["items"][0]["draft_text"])
 
-    def trial(self, options=(), *, mode="correct"):
+    def trial(self, options=(), *, mode="correct", default_report=False):
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="maestro-review-runner-test-")))
         report, ambient = scratch / "report.json", scratch / "never-open-ambient"
         selected_ids = [options[index + 1] for index, value in enumerate(options) if value == "--case"]
@@ -44,7 +45,8 @@ class ResearchFinalReviewQualityTests(unittest.TestCase):
 
         def fake_transport(transport, request):
             if request.url.path == "/api/tags":
-                body = {"models": [{"name": MODEL, "details": {"format": "gguf"}}]}
+                unavailable = mode == "setup_failure" or mode == "second_setup_failure" and bool(observed)
+                body = {"models": [] if unavailable else [{"name": MODEL, "details": {"format": "gguf"}}]}
             elif request.url.path == "/api/show":
                 body = {"details": {"format": "gguf"}, "capabilities": ["completion"]}
             elif request.url.path == "/api/ps":
@@ -85,11 +87,19 @@ class ResearchFinalReviewQualityTests(unittest.TestCase):
         async def fake_async_transport(transport, request):
             return fake_transport(transport, request)
 
+        original_get = runner.TestClient.get
+        def get(client, url, *args, **kwargs):
+            if mode == "read_failure" and url.startswith("/api/research/runs/"):
+                raise OSError("PRIVATE_TEST_ERROR_PAYLOAD")
+            return original_get(client, url, *args, **kwargs)
+
         with (patch.object(httpx.HTTPTransport, "handle_request", new=fake_transport),
               patch.object(httpx.AsyncHTTPTransport, "handle_async_request", new=fake_async_transport),
+              patch.object(runner.TestClient, "get", new=get),
+              patch.object(runner.tempfile, "mkdtemp", return_value=str(scratch)),
               patch.dict(os.environ, {"MAESTRO_DATA_DIR": str(ambient), "OPENAI_API_KEY": "never-read-synthetic-key"}),
               redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
-            code = runner.main([*ARGS, *options, "--report", str(report)])
+            code = runner.main([*ARGS, *options, *([] if default_report else ["--report", str(report)])])
         self.assertFalse(ambient.exists())
         return code, json.loads(report.read_text(encoding="utf-8")), observed
 
@@ -98,6 +108,8 @@ class ResearchFinalReviewQualityTests(unittest.TestCase):
         self.assertEqual(code, 0, report)
         self.assertTrue(report["passed"])
         self.assertEqual(len(observed), 9)
+        self.assertEqual(report["actual_inference_requests"], 9)
+        self.assertEqual(report["synthetic_inference_requests"], 27)
         self.assertIn("not an all-real pipeline", report["validation_scope"])
         self.assertEqual((report["false_acceptances"], report["false_rejections"], report["invalid_reviews"]), (0, 0, 0))
         for result in report["results"]:
@@ -171,6 +183,44 @@ class ResearchFinalReviewQualityTests(unittest.TestCase):
         self.assertEqual(report["false_acceptances"], 0)
         self.assertEqual(report["false_rejections"], 0)
         self.assertEqual(report["invalid_reviews"], 1)
+        database = Path(report["workspace"]) / "supported_fact" / "private" / "workspace.sqlite3"
+        self.assertTrue(database.exists())
+        with closing(sqlite3.connect(database)) as db:
+            ledger = json.loads(db.execute("SELECT value FROM provider_state WHERE id=1").fetchone()[0])["ledger"]
+        self.assertEqual(report["provider_accounting"][-1]["status"], "reserved")
+        self.assertEqual(ledger[-1]["status"], "reserved")
+        self.assertEqual(report["actual_inference_requests"], 1)
+        self.assertEqual(report["synthetic_inference_requests"], 3)
+
+    def test_read_failure_retains_completed_accounting_without_another_case_or_payload_leak(self):
+        code, report, observed = self.trial(mode="read_failure")
+        self.assertEqual((code, len(observed), len(report["results"])), (2, 1, 0))
+        self.assertEqual(report["exception"], "OSError")
+        self.assertEqual(report["incomplete_case"], {"case": "supported_fact", "actual_inference_requests": 1})
+        self.assertEqual(len(report["provider_accounting"]), 4)
+        self.assertTrue(all(entry["status"] == "settled" for entry in report["provider_accounting"]))
+        self.assertTrue((Path(report["workspace"]) / "supported_fact" / "private" / "workspace.sqlite3").exists())
+        self.assertNotIn("PRIVATE_TEST_ERROR_PAYLOAD", json.dumps(report))
+        self.assertNotIn("connection_config", json.dumps(report["provider_accounting"]))
+
+    def test_setup_failure_retains_default_report_without_claiming_inference_or_recovery(self):
+        code, report, observed = self.trial(mode="setup_failure", default_report=True)
+        self.assertEqual((code, len(observed), report["actual_inference_requests"]), (1, 0, 0))
+        self.assertEqual(report["synthetic_inference_requests"], 0)
+        self.assertEqual(report["provider_accounting"], [])
+        self.assertFalse(report["recovery_required"])
+        self.assertEqual(report["exception"], "AssertionError")
+        self.assertTrue(Path(report["report"]).exists())
+        self.assertTrue(Path(report["workspace"]).exists())
+
+    def test_later_setup_failure_keeps_prior_counts_without_requiring_settled_calls_to_be_recovered(self):
+        code, report, observed = self.trial(mode="second_setup_failure")
+        self.assertEqual((code, len(observed), len(report["results"])), (1, 1, 1))
+        self.assertEqual((report["actual_inference_requests"], report["synthetic_inference_requests"]), (1, 3))
+        self.assertFalse(report["recovery_required"])
+        self.assertEqual(report["incomplete_case"], {"case": "altered_figure", "actual_inference_requests": 0})
+        self.assertEqual(len(report["provider_accounting"]), 4)
+        self.assertTrue(all(entry["status"] == "settled" for entry in report["provider_accounting"]))
 
     def test_help_invalid_endpoints_and_existing_report_do_not_open_ambient_storage(self):
         with tempfile.TemporaryDirectory(prefix="maestro-review-cli-test-") as temporary:

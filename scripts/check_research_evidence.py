@@ -48,6 +48,16 @@ def require(condition, message):
         raise AssertionError(message)
 
 
+def safe_accounting(ledger):
+    """Keep recovery identities and recorded amounts, excluding prompts/configuration."""
+    fields = ("id", "at", "model", "protocol", "kind", "status", "cost", "model_calls",
+              "input_tokens", "output_tokens", "research_run_id", "research_stage_id",
+              "research_attempt_id", "local_unknown", "research_usage_unknown",
+              "background_unknown", "local_recovered", "local_recovered_at")
+    return [{key: entry[key] for key in fields if key in entry
+             and type(entry[key]) in (str, int, float, bool, type(None))} for entry in ledger]
+
+
 def stage_receipts(database, run_id, ledger):
     """Read only timing/usage scalars; never load stage prompts or output."""
     entries = {entry["id"]: entry for entry in ledger}
@@ -243,13 +253,15 @@ def main(argv=None):
         ZoneInfo(args.timezone)
     except (ZoneInfoNotFoundError, ValueError):
         parser.error("Use a valid server timezone.")
+    if args.report and (args.report.exists() or not args.report.parent.is_dir()):
+        parser.error("The report must be a new file in an existing directory.")
     cases = load_cases()
     if args.case_ids:
         if set(args.case_ids) - {case["id"] for case in cases}:
             parser.error("An unknown fixture ID was requested.")
         cases = [case for case in cases if case["id"] in args.case_ids]
     original_sync, original_async = httpx.HTTPTransport.handle_request, httpx.AsyncHTTPTransport.handle_async_request
-    active, lock = {"chats": 0}, Lock()
+    active, lock = {"chats": 0, "total": 0, "synthetic": 0}, Lock()
     maximum_calls = {"evidence_review": 2, "research_draft": 3, "research_answer": 4}[args.workflow]
 
     def allowed(request):
@@ -264,6 +276,7 @@ def main(argv=None):
             with lock:
                 require(active["chats"] < maximum_calls, "A fixture exceeded its inference request bound")
                 active["chats"] += 1
+                active["total"] += 1
 
     def guarded_sync(transport, request):
         allowed(request)
@@ -273,94 +286,122 @@ def main(argv=None):
         allowed(request)
         return await original_async(transport, request)
 
-    results, recovery_required = [], False
-    with tempfile.TemporaryDirectory(prefix="maestro-evidence-quality-") as temporary, ExitStack() as guards:
-        scratch = Path(temporary).resolve()
-        require(scratch.parent == Path(tempfile.gettempdir()).resolve(), "Unexpected temporary directory")
-        guards.enter_context(patch.dict(os.environ, {
-            "MAESTRO_DATA_DIR": str(scratch / "bootstrap"), "MAESTRO_CONTEXT_ARCHIVE_DIR": str(scratch / "bootstrap-archive"),
-            "MAESTRO_OLLAMA_URL": endpoint, "MAESTRO_TIMEZONE": args.timezone, "MAESTRO_PORT": "8765",
-            "MAESTRO_API_KEY_FILE": "", "MAESTRO_SEARCH_KEY_FILE": "", "OPENAI_API_KEY": "",
-        }))
-        guards.enter_context(patch.object(credentials, "read", return_value=(None, "synthetic-quality")))
-        guards.enter_context(patch.object(credentials, "save", side_effect=AssertionError("Credential writes")))
-        guards.enter_context(patch.object(MemoryStore, "recall", side_effect=AssertionError("Memory recall")))
-        guards.enter_context(patch.object(WebSearch, "search", side_effect=AssertionError("Hosted search")))
-        guards.enter_context(patch.object(httpx.HTTPTransport, "handle_request", new=guarded_sync))
-        guards.enter_context(patch.object(httpx.AsyncHTTPTransport, "handle_async_request", new=guarded_async))
-        # app creates a directory at import time; establish every guard first.
-        from backend import app as backend
-        for case in cases:
-            directory = scratch / case["id"]
-            private, archive = directory / "private", directory / "archive"
-            private.mkdir(parents=True)
-            database = private / "workspace.sqlite3"
-            with ExitStack() as case_guards:
-                case_guards.enter_context(patch.dict(os.environ, {"MAESTRO_DATA_DIR": str(private), "MAESTRO_CONTEXT_ARCHIVE_DIR": str(archive)}))
-                case_guards.enter_context(patch.object(backend, "DATABASE", database))
-                case_guards.enter_context(patch.object(backend, "DATA_DIR", private))
-                with TestClient(backend.app) as client:
-                    headers = {"X-Maestro-CSRF": client.get("/api/session").json()["csrf"]}
-                    service = Provider(database, backend.TIMEZONE)
-                    service.configure({**DEFAULT, "protocol": "ollama", "base_url": endpoint,
-                        "model": args.model, "orchestrator_model": args.model, "chat_routing": "orchestrator",
-                        "ollama_context_tokens": args.context_tokens, "max_output_tokens": args.output_tokens}, "", False)
-                    if args.model not in service.test()["models"]:
-                        parser.error("The model is not installed locally; no inference was attempted.")
-                    configured = client.put("/api/context", json={**ARCHIVE_DEFAULT, "enabled": True}, headers=headers)
-                    configured.raise_for_status()
-                    store, captured = backend.context_store(), []
-                    for source in case["sources"]:
-                        at = datetime.now(timezone.utc).isoformat() if source["retrieved_at"] == "runtime" else source["retrieved_at"]
-                        receipt = store.capture("Acme", at, [{"title": source["title"], "url": source["url"], "content": source_text(source)}], 1)
-                        require(len(receipt["sources"]) == 1 and receipt["sources"][0]["archive_status"] == "saved", "Synthetic source was not saved")
-                        captured.append(receipt["sources"][0])
-                    active["chats"] = 0
-                    started = time.monotonic()
-                    response = client.post("/api/research/runs", json={"submission_id": uuid.uuid4().hex,
-                        "request": case["request"], "query": "", "chat_id": None, "workflow": args.workflow}, headers=headers)
-                    response.raise_for_status()
-                    detail = client.get("/api/research/runs/" + response.json()["run"]["id"])
-                    detail.raise_for_status()
-                    run = detail.json()
+    results, recovery_required, services = [], False, []
+    scratch = Path(tempfile.mkdtemp(prefix="maestro-evidence-quality-")).resolve()
+    require(scratch.parent == Path(tempfile.gettempdir()).resolve(), "Unexpected temporary directory")
+    report_path = args.report or scratch / "report.json"
+    report = {"workspace": str(scratch), "report": str(report_path), "passed": False, "incomplete": True}
+    print(json.dumps(report), flush=True)
+    with report_path.open("x", encoding="utf-8") as report_file, ExitStack() as guards:
+        report_file.write(json.dumps(report) + "\n")
+        report_file.flush()
+        try:
+            guards.enter_context(patch.dict(os.environ, {
+                "MAESTRO_DATA_DIR": str(scratch / "bootstrap"), "MAESTRO_CONTEXT_ARCHIVE_DIR": str(scratch / "bootstrap-archive"),
+                "MAESTRO_OLLAMA_URL": endpoint, "MAESTRO_TIMEZONE": args.timezone, "MAESTRO_PORT": "8765",
+                "MAESTRO_API_KEY_FILE": "", "MAESTRO_SEARCH_KEY_FILE": "", "OPENAI_API_KEY": "",
+            }))
+            guards.enter_context(patch.object(credentials, "read", return_value=(None, "synthetic-quality")))
+            guards.enter_context(patch.object(credentials, "save", side_effect=AssertionError("Credential writes")))
+            guards.enter_context(patch.object(MemoryStore, "recall", side_effect=AssertionError("Memory recall")))
+            guards.enter_context(patch.object(WebSearch, "search", side_effect=AssertionError("Hosted search")))
+            guards.enter_context(patch.object(httpx.HTTPTransport, "handle_request", new=guarded_sync))
+            guards.enter_context(patch.object(httpx.AsyncHTTPTransport, "handle_async_request", new=guarded_async))
+            # app creates a directory at import time; establish every guard first.
+            from backend import app as backend
+            for case in cases:
+                active["chats"] = 0
+                directory = scratch / case["id"]
+                private, archive = directory / "private", directory / "archive"
+                private.mkdir(parents=True)
+                database = private / "workspace.sqlite3"
+                with ExitStack() as case_guards:
+                    case_guards.enter_context(patch.dict(os.environ, {"MAESTRO_DATA_DIR": str(private), "MAESTRO_CONTEXT_ARCHIVE_DIR": str(archive)}))
+                    case_guards.enter_context(patch.object(backend, "DATABASE", database))
+                    case_guards.enter_context(patch.object(backend, "DATA_DIR", private))
+                    with TestClient(backend.app) as client:
+                        headers = {"X-Maestro-CSRF": client.get("/api/session").json()["csrf"]}
+                        service = Provider(database, backend.TIMEZONE)
+                        services.append(service)
+                        service.configure({**DEFAULT, "protocol": "ollama", "base_url": endpoint,
+                            "model": args.model, "orchestrator_model": args.model, "chat_routing": "orchestrator",
+                            "ollama_context_tokens": args.context_tokens, "max_output_tokens": args.output_tokens}, "", False)
+                        require(args.model in service.test()["models"], "The model is not installed locally; no inference was attempted.")
+                        configured = client.put("/api/context", json={**ARCHIVE_DEFAULT, "enabled": True}, headers=headers)
+                        configured.raise_for_status()
+                        store, captured = backend.context_store(), []
+                        for source in case["sources"]:
+                            at = datetime.now(timezone.utc).isoformat() if source["retrieved_at"] == "runtime" else source["retrieved_at"]
+                            receipt = store.capture("Acme", at, [{"title": source["title"], "url": source["url"], "content": source_text(source)}], 1)
+                            require(len(receipt["sources"]) == 1 and receipt["sources"][0]["archive_status"] == "saved", "Synthetic source was not saved")
+                            captured.append(receipt["sources"][0])
+                        started = time.monotonic()
+                        response = client.post("/api/research/runs", json={"submission_id": uuid.uuid4().hex,
+                            "request": case["request"], "query": "", "chat_id": None, "workflow": args.workflow}, headers=headers)
+                        response.raise_for_status()
+                        detail = client.get("/api/research/runs/" + response.json()["run"]["id"])
+                        detail.raise_for_status()
+                        run = detail.json()
+                        ledger = service.read_state()["ledger"]
+                        result = {"case": case["id"], "state": run["state"], "seconds": round(time.monotonic() - started, 2),
+                            "consumed": run["budget"]["consumed"], "reserved": run["budget"]["reserved"],
+                            "network_chat_requests": active["chats"], "assessment": run.get("assessment"),
+                            "evidence_review": run.get("evidence_review"), "passed": False,
+                            "stage_receipts": stage_receipts(database, run["id"], ledger)}
+                        if args.workflow in ("research_draft", "research_answer"):
+                            result["draft"] = run.get("draft")
+                        if args.workflow == "research_answer":
+                            result["final_review"] = run.get("final_review")
+                        try:
+                            calls = check_run(case, run, captured, store.get_capture, args.workflow)
+                            require(active["chats"] == calls, "Unexpected local inference request count")
+                            result["passed"] = True
+                        except AssertionError as error:
+                            result["failure"] = str(error)
+                        results.append(result)
+                        print(json.dumps({key: value for key, value in result.items() if key not in ("assessment", "evidence_review", "draft", "final_review")}), flush=True)
+                        recovery_required = (any(run["budget"]["reserved"].values()) or
+                                             any(entry["status"] in ("reserved", "uncertain") for entry in ledger))
+                if recovery_required:
+                    break
+        except Exception as error:
+            # Preserve the isolated fixture and accounting, including after a
+            # failed readback. Error text can contain payloads, so retain its type only.
+            recovery_required = bool(active["chats"])
+            report["exception"] = type(error).__name__
+            if "case" in locals():
+                report["incomplete_case"] = {"case": case["id"], "actual_inference_requests": active["chats"]}
+        finally:
+            accounting = []
+            for service in services:
+                try:
                     ledger = service.read_state()["ledger"]
-                    result = {"case": case["id"], "state": run["state"], "seconds": round(time.monotonic() - started, 2),
-                        "consumed": run["budget"]["consumed"], "reserved": run["budget"]["reserved"],
-                        "network_chat_requests": active["chats"], "assessment": run.get("assessment"),
-                        "evidence_review": run.get("evidence_review"), "passed": False,
-                        "stage_receipts": stage_receipts(database, run["id"], ledger)}
-                    if args.workflow in ("research_draft", "research_answer"):
-                        result["draft"] = run.get("draft")
-                    if args.workflow == "research_answer":
-                        result["final_review"] = run.get("final_review")
-                    try:
-                        calls = check_run(case, run, captured, store.get_capture, args.workflow)
-                        require(active["chats"] == calls, "Unexpected local inference request count")
-                        result["passed"] = True
-                    except AssertionError as error:
-                        result["failure"] = str(error)
-                    results.append(result)
-                    print(json.dumps({key: value for key, value in result.items() if key not in ("assessment", "evidence_review", "draft", "final_review")}), flush=True)
-                    recovery_required = (any(run["budget"]["reserved"].values()) or
-                                         any(entry["status"] in ("reserved", "uncertain") for entry in ledger))
-            if recovery_required:
-                break
-    report = {"model": args.model, "context_tokens": args.context_tokens, "output_tokens": args.output_tokens,
-              "timezone": args.timezone, "workflow": args.workflow,
-              "reviewer_max_seconds": backend.FINAL_REVIEW_SECONDS if args.workflow == "research_answer" else None,
-              "maximum_calls_per_case": maximum_calls,
-              "validation_scope": "Canonical records, source pins, coverage, draft citation bindings, final-review bindings when requested, "
-                                  "finite corpus completion/acceptance expectations and shared budgets. "
-                                  "Inspect prose and review findings for meaning and figure fidelity; these fixtures do not establish general semantic accuracy or publisher factual correctness.",
-              "results": results, "passed": len(results) == len(cases) and all(result["passed"] for result in results),
-              "recovery_required": recovery_required}
-    if args.report:
-        with args.report.open("x", encoding="utf-8") as stream:
-            stream.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+                    accounting.extend(safe_accounting(ledger))
+                    recovery_required |= any(entry["status"] in ("reserved", "uncertain") for entry in ledger)
+                except Exception as error:
+                    recovery_required = True
+                    report["accounting_unavailable"] = type(error).__name__
+            report.update(provider_accounting=accounting, actual_inference_requests=active["total"],
+                          synthetic_inference_requests=active["synthetic"])
+            report.update({"model": args.model, "base_url": endpoint, "context_tokens": args.context_tokens, "output_tokens": args.output_tokens,
+                      "timezone": args.timezone, "workflow": args.workflow,
+                      "reviewer_max_seconds": getattr(locals().get("backend"), "FINAL_REVIEW_SECONDS", None) if args.workflow == "research_answer" else None,
+                      "maximum_calls_per_case": maximum_calls,
+                      "validation_scope": "Canonical records, source pins, coverage, draft citation bindings, final-review bindings when requested, "
+                                          "finite corpus completion/acceptance expectations and shared budgets. "
+                                          "Inspect prose and review findings for meaning and figure fidelity; these fixtures do not establish general semantic accuracy or publisher factual correctness.",
+                      "results": results, "passed": "exception" not in report and len(results) == len(cases) and all(result["passed"] for result in results),
+                      "recovery_required": recovery_required})
+            report["passed"] &= not recovery_required
+            report["incomplete"] = "exception" in report or recovery_required or len(results) != len(cases)
+            report_file.seek(0)
+            report_file.truncate()
+            report_file.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+            report_file.flush()
     print(json.dumps({"passed": report["passed"], "cases_run": len(results), "cases_requested": len(cases),
                       "recovery_required": recovery_required}), flush=True)
     if recovery_required:
-        print("Local completion is unknown. Restart the original Ollama server before further checks; no recovery or retry was attempted.", file=sys.stderr)
+        print("Completion/accounting needs review; no retry was attempted. Retained workspace: " + str(scratch), file=sys.stderr)
         return 2
     return 0 if report["passed"] else 1
 

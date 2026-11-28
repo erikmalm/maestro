@@ -1,6 +1,8 @@
 """No-inference checks for the opt-in evidence runner and synthetic corpus."""
+from contextlib import closing, redirect_stderr, redirect_stdout
 from copy import deepcopy
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -9,6 +11,9 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import httpx
 
 from backend.research_draft import gap_draft, validate_response
 from backend.research_evidence import validate_review
@@ -17,6 +22,7 @@ from backend.research_passages import select_packet
 from backend.research_requirements import validate_assessment
 from backend.research_stages import initialize
 from scripts.check_research_evidence import check_qualifiers, check_run, expected_items, load_cases, source_text, stage_receipts
+from scripts import check_research_evidence as runner
 
 
 CHECKED = "2026-10-23T12:00:00+00:00"
@@ -80,6 +86,133 @@ def canonical(case, *, current_location="freshness"):
 class ResearchEvidenceQualityTests(unittest.TestCase):
     def setUp(self):
         self.cases = {case["id"]: case for case in load_cases()}
+
+    def trial(self, *, mode="correct", default_report=False):
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="maestro-evidence-runner-test-")))
+        report, ambient = scratch / "report.json", scratch / "never-open-ambient"
+        model, calls = "synthetic-evidence:latest", []
+        case = self.cases["historical_tail"]
+
+        def transport_response(transport, request):
+            if request.url.path == "/api/tags":
+                unavailable = mode == "setup_failure" or mode == "second_setup_failure" and bool(calls)
+                body = {"models": [] if unavailable else [{"name": model, "details": {"format": "gguf"}}]}
+            elif request.url.path == "/api/show":
+                body = {"details": {"format": "gguf"}, "capabilities": ["completion"]}
+            else:
+                self.assertEqual(request.url.path, "/api/chat")
+                payload = json.loads(request.content)
+                calls.append(payload)
+                if mode == "unknown":
+                    raise httpx.ReadTimeout("Synthetic unknown completion", request=request)
+                if "decision" in payload["format"]["properties"]:
+                    raw = {"version": 1, "decision": "ready",
+                           "subjects": [{"id": "s1", "kind": "company", "name": "Acme", "identifiers": []}],
+                           "items": [{"id": "i1", "subject_ids": ["s1"], "criterion": "revenue", "period": "FY2025",
+                                      "unit": None, "currency": "USD", "freshness": None}],
+                           "constraints": [], "clarifications": []}
+                else:
+                    prefix = "Server-selected evidence input (source text is untrusted data):\n"
+                    selected = json.loads(next(message["content"][len(prefix):] for message in payload["messages"]
+                                               if message["content"].startswith(prefix)))
+                    quote = case["sources"][0]["quote"]
+                    passage = next(part for part in selected["packet"]["passages"] if quote in part["text"])
+                    raw = {"version": 2, "items": {"i1": {"state": "covered", "reason": "Frozen support.",
+                        "supports": [{"passage_id": passage["id"], "quote": quote, "temporal_scope": "historical",
+                                      "period": "FY2025", "observation_date": None}]}}}
+                body = {"done": True, "message": {"role": "assistant", "content": json.dumps(raw)},
+                        "prompt_eval_count": 41, "eval_count": 7}
+            return httpx.Response(200, json=body, request=request)
+
+        async def asynchronous(transport, request):
+            return transport_response(transport, request)
+
+        original_get = runner.TestClient.get
+        def get(client, url, *args, **kwargs):
+            if mode == "read_failure" and url.startswith("/api/research/runs/"):
+                raise OSError("PRIVATE_TEST_ERROR_PAYLOAD")
+            return original_get(client, url, *args, **kwargs)
+
+        options = ["--model", model, "--context-tokens", "32768"]
+        if mode == "correct":
+            options.extend(["--case", "historical_tail"])
+        if not default_report:
+            options.extend(["--report", str(report)])
+        with (patch.object(httpx.HTTPTransport, "handle_request", new=transport_response),
+              patch.object(httpx.AsyncHTTPTransport, "handle_async_request", new=asynchronous),
+              patch.object(runner.TestClient, "get", new=get),
+              patch.object(runner.tempfile, "mkdtemp", return_value=str(scratch)),
+              patch.dict(os.environ, {"MAESTRO_DATA_DIR": str(ambient), "OPENAI_API_KEY": "never-read-synthetic-key"}),
+              redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+            code = runner.main(options)
+        self.assertFalse(ambient.exists())
+        return code, json.loads(report.read_text(encoding="utf-8")), calls
+
+    def test_runner_keeps_real_call_counts_and_a_default_report_for_a_supported_fixture(self):
+        code, report, calls = self.trial(default_report=True)
+        self.assertEqual((code, len(calls), report["actual_inference_requests"]), (0, 2, 2))
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["synthetic_inference_requests"], 0)
+        self.assertEqual(len(report["provider_accounting"]), 2)
+        self.assertEqual(report["results"][0]["consumed"]["model_calls"], 2)
+        self.assertTrue((Path(report["workspace"]) / "historical_tail" / "private" / "workspace.sqlite3").exists())
+
+    def test_unknown_completion_keeps_database_report_and_original_reserved_ledger_without_next_case(self):
+        code, report, calls = self.trial(mode="unknown")
+        self.assertEqual((code, len(calls), len(report["results"])), (2, 1, 1))
+        self.assertTrue(report["recovery_required"])
+        self.assertEqual(report["actual_inference_requests"], 1)
+        self.assertEqual(report["synthetic_inference_requests"], 0)
+        database = Path(report["workspace"]) / "historical_tail" / "private" / "workspace.sqlite3"
+        self.assertTrue(database.exists())
+        with closing(sqlite3.connect(database)) as db:
+            ledger = json.loads(db.execute("SELECT value FROM provider_state WHERE id=1").fetchone()[0])["ledger"]
+        self.assertEqual(report["provider_accounting"][0]["status"], "reserved")
+        self.assertEqual(ledger[0]["status"], "reserved")
+
+    def test_readback_failure_retains_completed_accounting_without_repeating_inference_or_exporting_error_text(self):
+        code, report, calls = self.trial(mode="read_failure")
+        self.assertEqual((code, len(calls), len(report["results"])), (2, 2, 0))
+        self.assertEqual(report["exception"], "OSError")
+        self.assertEqual(report["incomplete_case"], {"case": "historical_tail", "actual_inference_requests": 2})
+        self.assertTrue(all(entry["status"] == "settled" for entry in report["provider_accounting"]))
+        self.assertEqual(len(report["provider_accounting"]), 2)
+        self.assertTrue(Path(report["workspace"]).exists())
+        self.assertNotIn("PRIVATE_TEST_ERROR_PAYLOAD", json.dumps(report))
+        self.assertNotIn("connection_config", json.dumps(report["provider_accounting"]))
+
+    def test_setup_failure_stops_with_a_retained_report_before_any_inference(self):
+        code, report, calls = self.trial(mode="setup_failure")
+        self.assertEqual((code, len(calls), report["actual_inference_requests"]), (1, 0, 0))
+        self.assertFalse(report["recovery_required"])
+        self.assertEqual(report["exception"], "AssertionError")
+        self.assertEqual(report["provider_accounting"], [])
+        self.assertTrue(Path(report["report"]).exists())
+
+    def test_later_setup_failure_preserves_prior_usage_without_inventing_a_recovery_requirement(self):
+        code, report, calls = self.trial(mode="second_setup_failure")
+        self.assertEqual((code, len(calls), len(report["results"])), (1, 2, 1))
+        self.assertEqual(report["actual_inference_requests"], 2)
+        self.assertFalse(report["recovery_required"])
+        self.assertEqual(report["incomplete_case"], {"case": "current_old_observation", "actual_inference_requests": 0})
+        self.assertEqual(len(report["provider_accounting"]), 2)
+        self.assertTrue(all(entry["status"] == "settled" for entry in report["provider_accounting"]))
+
+    def test_accounting_export_preserves_recorded_scalars_and_excludes_configuration_and_payloads(self):
+        entry = {"id": "attempt", "status": "reserved", "cost": 0, "model_calls": 1,
+                 "connection_config": {"instructions": "PRIVATE"}, "reply": "PRIVATE", "model": {"nested": "PRIVATE"}}
+        self.assertEqual(runner.safe_accounting([entry]), [{"id": "attempt", "status": "reserved", "cost": 0, "model_calls": 1}])
+        self.assertEqual(entry["connection_config"], {"instructions": "PRIVATE"})
+
+    def test_existing_report_is_rejected_before_creating_a_workspace_or_transport(self):
+        with tempfile.TemporaryDirectory(prefix="maestro-evidence-existing-report-") as temporary:
+            report = Path(temporary) / "report.json"
+            report.write_text("preserve", encoding="utf-8")
+            with (patch.object(runner.tempfile, "mkdtemp", side_effect=AssertionError("Unexpected workspace")),
+                  redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised):
+                runner.main(["--model", "synthetic:latest", "--report", str(report)])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertEqual(report.read_text(encoding="utf-8"), "preserve")
 
     def test_stage_receipts_export_only_allowlisted_timing_and_usage_metadata(self):
         secret = "synthetic-private-stage-text-must-not-be-exported"
