@@ -11,13 +11,14 @@ Checkpoint: 2026-11-28, Europe/Stockholm. Check live GitHub before acting; this 
 
 - **PR #59 / #29**, head `67eb727`, tested runtime `a25eee7`: explicit default-off acquisition, durable capture, reassessment, writing and review. The **925 backend / 127 browser tests and build**, 162 focused checks and independent reviews remain the baseline. Copilot's latest review has no open code findings; live acquisition/reuse remains unverified after the bounded failure below.
 - **PR #60 / #30**, head `197340b`, tested runtime `fe21ca4`, stacked on #59: one correction, **7 calls / 180 cumulative seconds** for new answers, existing token/spend/search caps. Its **947 backend / 26 Research browser tests and build**, focused checks and independent reviews remain the baseline. The latest local trials below now measure wrong-unit triage and a complete hybrid rewrite cycle, with a remaining calculation-category miss.
-- **PR #61 / #38**, runtime `39c42d8`, stacked on #60: opt-in **Review request**, captured request time across midnight, clearer routing/edit instructions and retained quality-trial workspaces/reports. **997 backend tests pass (219.994s)**. The **136-browser/build** baseline is at `d568e78`; the frontend tree is identical. One earlier full run at `39c42d8` hit two tracked #56 shutdown failures; all eight native checks and the complete rerun passed. Independent correctness/simplicity reviews are clear. Latest actual routing is **4/10**, so default rollout and caller retirement are not ready.
+- **PR #61 / #38**, runtime `f3f162f` (tree-identical to tested `39c42d8`), now stacked on #64/#60: opt-in **Review request**, captured request time across midnight and clearer routing/edit instructions. **997 backend tests pass (219.994s)**. The **136-browser/build** baseline is at `d568e78`; the frontend tree is identical. One earlier full run at `39c42d8` hit two tracked #56 shutdown failures; all eight native checks and the complete rerun passed. Independent correctness/simplicity reviews are clear. Latest actual routing is **4/10**, so default rollout and caller retirement are not ready.
 - **Draft PR #62 / #56**, `3e0db7e`, based on main: native Windows HTTP selects the standard Selector loop without changing the process-wide policy. **906 backend tests**, nine native checks and **60 stress executions / 240 reset peers** pass. Independent/root review is clear; shutdown/security guards are unchanged.
 - **Draft PR #63 / partial #20**, `ae697bc`, based on main: fixed-path metadata reports logical private-index file bytes and distinguishes unmeasured allocation/unknown cloud quota. **914 backend / 126 browser tests and build**, desktop/mobile inspection and independent/root reviews pass. Keep #20/#36 open; resident/staging allocation is not measured.
+- **Draft PR #64**, `331fdb7`, stacked on #60: retained quality-trial workspaces/reports, safe recovery projections, and the original four-call/120-second initial-pipeline trial boundary. **959 backend tests (190.302s)** and 30 focused checks pass. This was split from #61 without changing the tested combined file tree.
 
 The user authorized a few hours of independent work and explicitly waived new GitHub/Copilot reviews because its budget is exhausted. Retain independent local review and human merge approval. No merge or default cutover is authorized. Copilot's last #61 review covered `c289eb4`, not the new runtime.
 
-Since reviewed `c289eb4`: application **+29/-6**, quality runners **+270/-187**, tests/fixtures **+277/-10**; docs are separate. No dependency/datastore was added. The new shared `safe_accounting` helper only exports recovery identities and scalar usage; complete original ledgers remain in retained private databases.
+Since reviewed `c289eb4`, #61's new application changes are **+29/-6**, routing runner **+7/-4**, tests/fixtures **+56/-6**; docs are separate. Split #64 has no application change, quality runners **+263/-183**, tests **+221/-4**. No dependency/datastore was added. Its shared `safe_accounting` helper only exports recovery identities and scalar usage; complete original ledgers remain in retained private databases.
 
 ## Live acceptance checkpoint
 
@@ -46,7 +47,7 @@ Preserve the original 45-second unknown trial at `maestro-pr59-live-6ubiikvu/rep
 ## Next steps
 
 1. Diagnose the hosted failure without replay; another hosted acceptance attempt requires a new bounded authorization. Acquisition plus exact saved reuse remains a merge gate for #59.
-2. Keep #60's measured correction success and calculation-category limitation explicit. Merge dependencies in order only after human approval; retarget stacked branches afterward.
+2. Keep #60's measured correction success and calculation-category limitation explicit. Core dependencies are #59 -> #60 -> validation-only #64 -> #61. Merge only after human approval; retarget stacked branches afterward.
 3. Resolve combined routing and source-followup parity before default cutover/caller migration and #31 retirement. Published Research stores only a result link; a validated source-context adapter is not implemented. Do not solve this by blindly copying source text into chat or relaxing pins/privacy.
 
 ## Working bounds
@@ -63,5 +64,6 @@ Argus at `C:\GitHub\argus` was inspected read-only. It owns market/financial/por
 | `C:\GitHub\maestro-reviewed-chat-routing` | #38 opt-in candidate |
 | `C:\GitHub\maestro-index-storage-accounting` | Separate partial #20 file-size/unknown-label candidate |
 | `C:\GitHub\maestro-native-shutdown-fix` | Separate #56 Windows native-loop candidate |
+| `C:\GitHub\maestro-retained-quality-trials` | Split #64, `fix/retained-research-trials` |
 
-The independent #62/#63 drafts await human review/merge approval. Main preview `http://127.0.0.1:8765` uses a fresh synthetic workspace; existing personal data/services remain preserved. Other worktrees remain preserved; use `git worktree list`. Use the pinned `.venv`. Browser suites share port 8777: coordinate runs and never stop another user's preview.
+The independent #62/#63 drafts await human review/merge approval. The pre-split #61 history is preserved at local `backup/reviewed-routing-before-quality-split-20261128`; the rebased combined tree matched it exactly (`635e8361`) before this documentation follow-up. Main preview `http://127.0.0.1:8765` uses a fresh synthetic workspace; existing personal data/services remain preserved. Other worktrees remain preserved; use `git worktree list`. Use the pinned `.venv`. Browser suites share port 8777: coordinate runs and never stop another user's preview.
