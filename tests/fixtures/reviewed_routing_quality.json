@@ -11,6 +11,19 @@
       "request": "Rewrite the prior cited answer in plain English without adding facts, preserving every citation and retrieval date."
     },
     {
+      "id": "published_research_followup", "route": "direct",
+      "history": "Reviewed request outcome: [View result and findings](?research_run=00000000000000000000000000000000)",
+      "request": "Rewrite the prior cited Research answer in plain English without adding facts, preserving every citation and retrieval date."
+    },
+    {
+      "id": "factual_update", "route": "research",
+      "request": "Update the prior answer with the current population of Stockholm.",
+      "decision": "ready",
+      "items": [{"subject": "Stockholm", "criterion": "population", "period": null, "currency": null, "freshness": "current"}],
+      "constraints": [],
+      "clarifications": []
+    },
+    {
       "id": "material_security_currency_ambiguity", "route": "clarify",
       "request": "Research QZX stock price in kr.", "decision": "clarify",
       "items": [{"subject": "QZX", "criterion": "stock price", "period": null, "currency": "kr"}],

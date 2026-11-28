@@ -50,7 +50,7 @@ def recorded(case):
 class ReviewedRoutingQualityTests(unittest.TestCase):
     def test_frozen_routes_and_failure_categories_do_not_grade_synthetic_prose(self):
         cases = load_routing_cases()
-        self.assertEqual(len(cases), 8)
+        self.assertEqual(len(cases), 10)
         for case in cases:
             with self.subTest(case=case["id"]):
                 self.assertEqual(routing_failures(case, recorded(case)), [])
@@ -143,17 +143,17 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
         report = json.loads((Path(directory) / "report.json").read_text(encoding="utf-8"))
         return code, report, payloads
 
-    def test_all_eight_use_one_fake_route_each_with_only_two_synthetic_direct_continuations(self):
+    def test_all_ten_use_one_fake_route_each_with_only_three_synthetic_direct_continuations(self):
         with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
             code, report, payloads = self.run_fake(directory, load_routing_cases())
             self.assertEqual(code, 0, report)
             self.assertTrue(report["passed"])
             self.assertEqual(report["measurement"], "routing_only")
             self.assertEqual(report["fixture_reference_date"], "2026-11-28")
-            self.assertEqual(len(payloads), 8)
+            self.assertEqual(len(payloads), 10)
             self.assertNotIn(runner.CANARY, json.dumps(payloads))
             self.assertNotIn("USD 42 million", json.dumps(payloads))
-            self.assertEqual(sum(row["synthetic_inference_calls"] for row in report["results"]), 2)
+            self.assertEqual(sum(row["synthetic_inference_calls"] for row in report["results"]), 3)
             self.assertTrue(all(row["actual_inference_calls"] == 1 and row["actual_tokens"] == {
                 "prompt_eval_count": 101, "eval_count": 17} for row in report["results"]))
             self.assertTrue(all(isinstance(row["actual_seconds"], (int, float)) and row["actual_seconds"] >= 0

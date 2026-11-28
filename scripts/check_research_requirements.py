@@ -68,7 +68,7 @@ def main():
     parser.add_argument("--base-url", default="http://127.0.0.1:11434")
     parser.add_argument("--context-tokens", type=int, help="Default: 32768 for routing, 16384 for requirements")
     parser.add_argument("--output-tokens", type=int, default=1024)
-    parser.add_argument("--routing", action="store_true", help="Measure eight routing cases; direct replies are synthetic")
+    parser.add_argument("--routing", action="store_true", help="Measure ten routing cases; direct replies are synthetic")
     parser.add_argument("--case", action="append", dest="case_ids", help="Run only this fixture ID; repeatable")
     parser.add_argument("--report", type=Path, help="Save accepted synthetic assessments and measured results")
     args = parser.parse_args()
