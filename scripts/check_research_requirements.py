@@ -125,6 +125,8 @@ def main():
                 counts["actual_seconds"] = round(time.monotonic() - started, 3)
         if path == "/api/chat":
             counts["actual_tokens"] = {key: result.get(key) for key in ("prompt_eval_count", "eval_count")}
+            message = result.get("message")
+            counts["raw_reply"] = message.get("content") if isinstance(message, dict) else None
         return result
 
     def forbidden(operation):
@@ -176,7 +178,7 @@ def main():
                     workspace.setdefault("work_config", {}).update(memory_recall_count=0, memory_recall_characters=0)
                 for case in cases:
                     counts = {"actual": 0, "synthetic": 0, "actual_seconds": None,
-                              "actual_tokens": None, "restriction_errors": []}
+                              "actual_tokens": None, "raw_reply": None, "restriction_errors": []}
                     started = time.monotonic()
                     body = {
                         "submission_id": uuid.uuid4().hex, "request": case["request"], "query": "",
@@ -214,7 +216,8 @@ def main():
                         result.update(measurement="routing_only", expected_route=case["route"],
                                       actual_route=(run.get("chat_route") or {}).get("decision"),
                                       actual_inference_calls=counts["actual"], synthetic_inference_calls=counts["synthetic"],
-                                      actual_seconds=counts["actual_seconds"], actual_tokens=counts["actual_tokens"], failures=failures)
+                                      actual_seconds=counts["actual_seconds"], actual_tokens=counts["actual_tokens"],
+                                      raw_reply=counts["raw_reply"], failures=failures)
                     try:
                         if args.routing:
                             require(not result["failures"], ", ".join(result["failures"]))
@@ -232,7 +235,7 @@ def main():
                         result["failure"] = str(error)
                     result["restriction_errors"] = counts["restriction_errors"]
                     results.append(result)
-                    print(json.dumps({key: value for key, value in result.items() if key != "assessment"}), flush=True)
+                    print(json.dumps({key: value for key, value in result.items() if key not in ("assessment", "raw_reply")}), flush=True)
                     # Completion uncertainty requires operator recovery, never a
                     # second inference attempt or a new fixture request.
                     if (any(value for value in run["budget"]["reserved"].values())

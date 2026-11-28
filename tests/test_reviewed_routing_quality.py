@@ -97,7 +97,8 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "one inference"):
             runner.allowed_request(request, target, MODEL, SCHEMA, counts)
 
-    def run_fake(self, directory, cases, *, routing=True, unknown=False, read_failure=False, invalid=False, context_tokens=None):
+    def run_fake(self, directory, cases, *, routing=True, unknown=False, read_failure=False, invalid=False,
+                 null_message=False, context_tokens=None):
         payloads = []
 
         def response(request):
@@ -112,6 +113,8 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
                 value = {"route": "invalid", "assessment": None} if invalid else raw(cases[len(payloads) - 1])
                 data = {"done": True, "message": {"content": json.dumps(value)},
                         "prompt_eval_count": 101, "eval_count": 17}
+                if null_message:
+                    data["message"] = None
             return httpx.Response(200, json=data, request=request)
 
         def sync(transport, request):
@@ -182,6 +185,7 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
             self.assertEqual((code, len(payloads)), (1, 1))
             self.assertFalse(report["recovery_required"])
             self.assertIn("invalid_schema", report["results"][0]["failures"])
+            self.assertEqual(json.loads(report["results"][0]["raw_reply"]), {"route": "invalid", "assessment": None})
 
     def test_original_requirements_mode_still_grades_one_owned_call(self):
         with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
@@ -189,6 +193,16 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
             self.assertEqual(code, 0, report)
             self.assertEqual(report["measurement"], "requirements")
             self.assertEqual(len(payloads), 1)
+
+    def test_diagnostics_preserve_known_usage_for_confirmed_invalid_message(self):
+        with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+            code, report, payloads = self.run_fake(directory, load_routing_cases()[:1], null_message=True)
+            self.assertEqual((code, len(payloads)), (1, 1))
+            self.assertFalse(report["recovery_required"])
+            self.assertEqual(report["results"][0]["failures"], ["invalid_schema"])
+            self.assertIsNone(report["results"][0]["raw_reply"])
+            self.assertEqual(report["results"][0]["consumed"]["tokens"], 118)
+            self.assertEqual(report["provider_accounting"][0]["status"], "settled")
 
     def test_insufficient_context_is_not_misreported_as_a_measured_model_schema_error(self):
         with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:

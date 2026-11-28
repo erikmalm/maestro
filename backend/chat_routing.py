@@ -12,16 +12,29 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["route",
     "route": {"type": "string", "enum": ["direct", "research", "clarify"]},
     "assessment": {**deepcopy(REQUIREMENTS_SCHEMA), "type": ["object", "null"]}}}
 INSTRUCTIONS = """Choose only direct, research or clarify for the original new message.
-Use direct for ordinary conversation, explanations and edits that need no external factual research;
-assessment must be null. Do not answer in this stage. Use research for sourced facts, comparisons,
-current/changing information or explicit source requests, including without search wording. Supply
+Use direct for ordinary conversation, explanations and edits of supplied content that need no new
+factual verification; assessment must be null. Do not answer in this stage. Use research for specific
+real-world facts, records, comparisons, current/changing information or explicit source requests,
+including historical or familiar facts and requests without search wording. Research means assessing
+evidence, including saved sources; it does not grant permission to browse. Supply
 the complete requirements assessment with decision ready. Use clarify only for material ambiguity;
 supply its decision clarify assessment. A lack of search permission is not ambiguity: preserve the
 restriction and choose research when evidence is needed. Never downgrade unavailable research to a
-direct factual answer. No history, memory, tools or external facts are supplied to this assessment.
+direct factual answer. Record explicitly named subjects and stated qualifiers without verifying them.
+An unfamiliar name or missing evidence is not itself identity ambiguity. Do not ask the user to repeat
+an explicit reporting period, currency or unit. Clarify only materially different interpretations left
+unresolved by the request. No history, memory, tools or external facts are supplied to this assessment.
 Return only the outer route/assessment JSON. The following requirements rules apply inside assessment:
 """ + REQUIREMENTS_INSTRUCTIONS
-MESSAGE = "Return only route and assessment. Direct requires null; research requires ready requirements; clarify requires clarification requirements."
+MESSAGE = ("Return only the outer route and assessment JSON for the actual objective. Direct requires null; "
+           "research requires ready requirements with at least one subject and an item referencing its subject IDs; "
+           "clarify requires a materially unresolved interpretation. Names, identifiers, criteria, qualifiers and "
+           "constraint/clarification quotes must be exact contiguous objective substrings with original wording. "
+           "Keep each source or search restriction. Period is an explicit calendar/reporting span; freshness is "
+           "requested evidence recency. Freshness stays null unless the objective explicitly requests recency; "
+           "then copy that exact phrase into freshness, separately from any stated date in period. Never copy "
+           "instruction wording into fields. Leave unstated dates null. Current or changing facts require research. "
+           "Extract the request; do not verify facts or answer it.")
 DIRECT_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["reply"],
                  "properties": {"reply": {"type": "string", "minLength": 1, "maxLength": 16000}}}
 DIRECT_INSTRUCTIONS = """Write the direct local reply to the user's message using the supplied conversation.
