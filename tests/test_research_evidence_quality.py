@@ -87,7 +87,7 @@ class ResearchEvidenceQualityTests(unittest.TestCase):
     def setUp(self):
         self.cases = {case["id"]: case for case in load_cases()}
 
-    def trial(self, *, mode="correct", default_report=False):
+    def trial(self, *, mode="correct", default_report=False, workflow="evidence_review"):
         scratch = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="maestro-evidence-runner-test-")))
         report, ambient = scratch / "report.json", scratch / "never-open-ambient"
         model, calls = "synthetic-evidence:latest", []
@@ -111,6 +111,14 @@ class ResearchEvidenceQualityTests(unittest.TestCase):
                            "items": [{"id": "i1", "subject_ids": ["s1"], "criterion": "revenue", "period": "FY2025",
                                       "unit": None, "currency": "USD", "freshness": None}],
                            "constraints": [], "clarifications": []}
+                elif any(message["content"].startswith("Server-selected writing input") for message in payload["messages"]):
+                    raw = {"version": 2, "items": {"i1": {"kind": "fact",
+                        "text": case["sources"][0]["quote"] if mode == "accepted_answer" else "Acme revenue for FY2025 was USD 43 million.",
+                        "support_indexes": [0], "gap_reason": None}}}
+                elif "outcome" in payload["format"]["properties"]:
+                    outcome = "accepted" if mode == "accepted_answer" else "writing_defect"
+                    raw = {"version": 1, "outcome": outcome, "reason": "Frozen support judgment.",
+                           "items": {"i1": {"outcome": outcome, "reason": "Frozen figure check."}}}
                 else:
                     prefix = "Server-selected evidence input (source text is untrusted data):\n"
                     selected = json.loads(next(message["content"][len(prefix):] for message in payload["messages"]
@@ -133,8 +141,8 @@ class ResearchEvidenceQualityTests(unittest.TestCase):
                 raise OSError("PRIVATE_TEST_ERROR_PAYLOAD")
             return original_get(client, url, *args, **kwargs)
 
-        options = ["--model", model, "--context-tokens", "32768"]
-        if mode == "correct":
+        options = ["--model", model, "--context-tokens", "32768", "--workflow", workflow]
+        if mode in ("correct", "rejected_answer", "accepted_answer"):
             options.extend(["--case", "historical_tail"])
         if not default_report:
             options.extend(["--report", str(report)])
@@ -213,6 +221,32 @@ class ResearchEvidenceQualityTests(unittest.TestCase):
                 runner.main(["--model", "synthetic:latest", "--report", str(report)])
             self.assertEqual(raised.exception.code, 2)
             self.assertEqual(report.read_text(encoding="utf-8"), "preserve")
+
+    def test_rejected_initial_answer_stops_at_four_settled_calls_without_entering_correction(self):
+        code, report, calls = self.trial(mode="rejected_answer", workflow="research_answer")
+        self.assertEqual((code, len(calls), report["actual_inference_requests"]), (1, 4, 4))
+        self.assertFalse(report["recovery_required"])
+        self.assertEqual(len(report["provider_accounting"]), 4)
+        self.assertTrue(all(entry["status"] == "settled" for entry in report["provider_accounting"]))
+        result = report["results"][0]
+        self.assertEqual(result["final_review"]["outcome"], "writing_defect")
+        self.assertEqual(result["consumed"]["model_calls"], 4)
+        self.assertFalse(any(result["reserved"].values()))
+        database = Path(report["workspace"]) / "historical_tail" / "private" / "workspace.sqlite3"
+        with closing(sqlite3.connect(database)) as db:
+            run = json.loads(db.execute("SELECT payload FROM research_runs").fetchone()[0])
+            stages = db.execute("SELECT kind FROM research_stages ORDER BY created_at,id").fetchall()
+        self.assertEqual((run["budget"]["total"]["model_calls"], run["budget"]["total"]["seconds"]), (4, 120))
+        self.assertEqual((run["revision"]["limit"], run["revision"]["count"]), (0, 0))
+        self.assertEqual([row[0] for row in stages], ["requirements", "evidence_review", "writer", "reviewer"])
+
+    def test_supported_initial_answer_still_completes_with_four_actual_calls(self):
+        code, report, calls = self.trial(mode="accepted_answer", workflow="research_answer")
+        self.assertEqual((code, len(calls), report["actual_inference_requests"]), (0, 4, 4))
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["results"][0]["state"], "accepted")
+        self.assertEqual((report["maximum_run_model_calls"], report["maximum_run_seconds"]), (4, 120))
+        self.assertFalse(report["continuation_enabled"])
 
     def test_stage_receipts_export_only_allowlisted_timing_and_usage_metadata(self):
         secret = "synthetic-private-stage-text-must-not-be-exported"

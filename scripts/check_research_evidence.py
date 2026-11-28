@@ -309,6 +309,14 @@ def main(argv=None):
             guards.enter_context(patch.object(httpx.AsyncHTTPTransport, "handle_async_request", new=guarded_async))
             # app creates a directory at import time; establish every guard first.
             from backend import app as backend
+            # Measure the initial pipeline under its original allowance;
+            # production continuation is outside this measurement.
+            original_budget, original_create = backend.research_budget, backend.ResearchStore.create
+            guards.enter_context(patch.object(backend, "research_budget", side_effect=lambda state, source_mode="saved_only", workflow="lookup":
+                                             original_budget(state, source_mode)))
+            def isolated_create(store, *values, **options):
+                return original_create(store, *values, **{**options, "continuation": False})
+            guards.enter_context(patch.object(backend.ResearchStore, "create", new=isolated_create))
             for case in cases:
                 active["chats"] = 0
                 directory = scratch / case["id"]
@@ -387,7 +395,9 @@ def main(argv=None):
                       "timezone": args.timezone, "workflow": args.workflow,
                       "reviewer_max_seconds": getattr(locals().get("backend"), "FINAL_REVIEW_SECONDS", None) if args.workflow == "research_answer" else None,
                       "maximum_calls_per_case": maximum_calls,
-                      "validation_scope": "Canonical records, source pins, coverage, draft citation bindings, final-review bindings when requested, "
+                      "maximum_run_model_calls": 4, "maximum_run_seconds": 120, "continuation_enabled": False,
+                      "validation_scope": "Initial pipeline only, with automatic correction disabled and the original four-call/120-second allowance. "
+                                          "Canonical records, source pins, coverage, draft citation bindings, final-review bindings when requested, "
                                           "finite corpus completion/acceptance expectations and shared budgets. "
                                           "Inspect prose and review findings for meaning and figure fidelity; these fixtures do not establish general semantic accuracy or publisher factual correctness.",
                       "results": results, "passed": "exception" not in report and len(results) == len(cases) and all(result["passed"] for result in results),
