@@ -934,7 +934,9 @@ def execute_chat_route(run, token, store):
             stage = store.prepare_stage(run["id"], token, "route", model=requirements_model(state, run),
                 schema=SCHEMA, assignment="Choose direct, research with complete requirements, or material clarification.",
                 permitted_actions=["route_request", "report_gap"], seconds=45, db=db)
-        provider().generate_research_stage(stage, INSTRUCTIONS, [{"role": "user", "content": MESSAGE}],
+        instructions = (INSTRUCTIONS + "\nServer request time: " + run["created_at"]
+                        + ". Server timezone: " + TIMEZONE.key + ".")
+        provider().generate_research_stage(stage, instructions, [{"role": "user", "content": MESSAGE}],
             max_output_tokens=4096, output_validator=validate_route)
         if not store.finish_chat_stage(run["id"], token, stage, secrets=(*operation_secrets, *source_secrets())):
             return

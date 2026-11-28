@@ -1,12 +1,13 @@
 """Opt-in reviewed Workspace messages reuse owned stages and real chat storage."""
 from contextlib import closing
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import sqlite3
 import unittest
 from unittest.mock import patch
 import uuid
+from zoneinfo import ZoneInfo
 
 from backend import app as backend
 from backend.memory import MemoryStore
@@ -240,6 +241,28 @@ class ReviewedChatTests(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
         explicit = self.client.post("/api/chat/reviewed", json={**payload, "model": original}, headers=self.headers)
         self.assertEqual(explicit.status_code, 409)
+
+    def test_queued_route_uses_original_request_time_across_local_midnight(self):
+        zone = ZoneInfo("Europe/Stockholm")
+        instant = [datetime(2026, 11, 28, 23, 59, 30, tzinfo=zone)]
+        with patch.object(backend, "TIMEZONE", zone), \
+                patch.object(backend, "datetime", wraps=datetime) as server_datetime, \
+                patch.object(backend.ResearchStore, "clock", side_effect=lambda: instant[0].timestamp()):
+            server_datetime.now.side_effect = lambda timezone=None: instant[0].astimezone(timezone)
+            with patch.object(backend, "execute_research_run"):
+                admitted = self.post(text="Explain how today's date is determined.")
+            original_time = admitted["run"]["created_at"]
+            self.assertEqual(datetime.fromisoformat(original_time).astimezone(zone).day, 28)
+            self.assertEqual(datetime.fromisoformat(admitted["run"]["budget"]["deadline"]).day, 29)
+            instant[0] += timedelta(seconds=60)
+            backend.execute_research_run(admitted["run"]["id"])
+            run = self.requirements.get(admitted["run"]["id"])
+        self.assertEqual(run["state"], "answered")
+        self.assertEqual([kind for kind, _ in self.calls], ["route", "direct"])
+        prompt = self.calls[0][1]["messages"][0]["content"]
+        self.assertIn("Server request time: " + original_time + ". Server timezone: Europe/Stockholm.", prompt)
+        self.assertFalse(self.envelope(self.calls[0][1])["permissions"]["memory_recall"])
+        self.assert_usage(run, 2)
 
     def test_legacy_empty_model_capture_stops_instead_of_resolving_current_settings(self):
         payload = self.payload(model="")
