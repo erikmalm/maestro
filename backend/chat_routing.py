@@ -65,6 +65,7 @@ explicit currency code with an ambiguous symbol or spell it out: preserve the co
 currency and unit phrase verbatim even in a plain-English rewrite. Add no unsupported facts. Links do not supply their
 target's content. If the requested text is absent, explain that and ask the user to paste it; never
 invent an answer behind a Research result link or claim to have opened it.
+Preserve qualifiers such as fictional, estimated or unaudited with their claims; never remove them in a rewrite.
 Examples below show the reply structure, never facts to copy into the actual answer.
 Conversation: Fictional Solvena sales were EUR 17 million [1](https://example.org/solvena). Retrieved 2026-11-20.
 Message: Rewrite that in plain English, preserving its facts, citation and retrieval date.
@@ -73,6 +74,23 @@ Conversation: Reviewed request outcome: [View result and findings](?research_run
 Message: Shorten the earlier Research answer without changing its facts.
 Reply: {"reply":"I only have a link to the earlier result; its answer text is not included here. Please paste the answer so I can shorten it without changing its facts."}
 """
+RESULT_POINTER_INSTRUCTIONS = """
+Conversation availability: an earlier Maestro message contains only a result-navigation link.
+That message supplies no answer text from its target. A link is not the text to rewrite.
+Use actual answer text if it is present elsewhere in the supplied conversation. Otherwise, when
+asked to edit that linked answer, explicitly explain that its text is absent and ask the user to
+paste it. Merely forwarding the result link does not fulfill that edit. Do not claim to have read,
+reviewed or rewritten the linked result.
+"""
+
+
+def is_result_pointer(message):
+    """Identify the stored navigation message, without resolving its target."""
+    identity = message.get("research_run_id")
+    return (message.get("role") == "assistant" and not message.get("demo", False)
+            and isinstance(identity, str) and len(identity) == 32
+            and all(character in "0123456789abcdef" for character in identity)
+            and message.get("text") == "Reviewed request outcome: [View result and findings](?research_run=" + identity + ").")
 
 
 def validate_route(raw, request):

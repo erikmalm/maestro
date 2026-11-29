@@ -616,6 +616,10 @@ class Provider:
                         raise ValueError("Private direct context requires an owned direct decision.")
                     owned = research_store._public(db, research_store._row(db, research.run_id))
                     chat_id, text = owned["chat_id"], owned["request"]
+                    from backend.chat_routing import is_result_pointer, RESULT_POINTER_INSTRUCTIONS
+                    direct_chat = next((chat for chat in workspace["chats"] if chat["id"] == chat_id), {})
+                    if any(is_result_pointer(message) for message in direct_chat.get("messages", [])):
+                        context = {**context, "instructions": context["instructions"] + RESULT_POINTER_INSTRUCTIONS}
                 output_schema = research_packet["schema"]
                 deadline = research_deadline(research_packet)
                 research_secrets = screen_research_content(research_packet, context["instructions"], context["messages"],

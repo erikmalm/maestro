@@ -180,6 +180,35 @@ class ReviewedChatTests(unittest.TestCase):
         self.recall.assert_not_called()
         self.assert_usage(run, 2)
 
+    def test_published_result_pointer_adds_availability_only_after_direct_decision(self):
+        self.route = "research"
+        self.fixture.capture()
+        previous = self.submit()
+        self.assertEqual(previous["state"], "accepted")
+        pointer = self.messages()[-1]
+        self.assertEqual(pointer["research_run_id"], previous["id"])
+        self.route = "direct"
+        self.calls.clear()
+        run = self.submit(text="Rewrite the previous Research answer without adding facts.")
+        self.assertEqual(run["state"], "answered")
+        route, direct = [json.dumps(payload) for _, payload in self.calls]
+        self.assertNotIn("result-navigation link", route)
+        self.assertIn("result-navigation link", direct)
+        self.assertNotIn("Acme FY2025 revenue in USD was 10.", direct)
+        self.assert_usage(run, 2)
+
+    def test_only_canonical_live_assistant_result_pointer_has_availability_signal(self):
+        from backend.chat_routing import is_result_pointer
+        identity = uuid.uuid4().hex
+        message = {"role": "assistant", "research_run_id": identity,
+                   "text": "Reviewed request outcome: [View result and findings](?research_run=" + identity + ")."}
+        self.assertTrue(is_result_pointer(message))
+        for changes in ({"role": "user"}, {"demo": True}, {"research_run_id": "not-a-run"},
+                        {"research_run_id": None}, {"text": "An actual direct reply with content."},
+                        {"text": message["text"] + " Additional supplied text."}):
+            with self.subTest(changes=changes):
+                self.assertFalse(is_result_pointer({**message, **changes}))
+
     def test_recall_policy_change_before_direct_dispatch_stops_without_private_context(self):
         def change(payload):
             with backend.workspace_transaction() as state:
