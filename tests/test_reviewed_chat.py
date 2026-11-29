@@ -490,6 +490,22 @@ class ReviewedChatTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/research/runs/" + run["id"]).status_code, 404)
         self.assertEqual(len(self.calls), 2)
 
+    def test_saved_direct_answer_accepts_exact_legacy_route_schema_only(self):
+        from backend.chat_routing import LEGACY_SCHEMA, SCHEMA
+        run = self.submit()
+        stage_id = run["chat_route"]["route_stage_id"]
+        with closing(sqlite3.connect(backend.DATABASE)) as db, db:
+            spec = json.loads(db.execute("SELECT spec FROM research_stages WHERE id=?", (stage_id,)).fetchone()[0])
+            self.assertEqual(spec["schema"], SCHEMA)
+            spec["schema"] = deepcopy(LEGACY_SCHEMA)
+            db.execute("UPDATE research_stages SET spec=? WHERE id=?", (json.dumps(spec), stage_id))
+        self.assertEqual(self.client.get("/api/research/runs/" + run["id"]).status_code, 200)
+        spec["schema"]["additionalProperties"] = True
+        with closing(sqlite3.connect(backend.DATABASE)) as db, db:
+            db.execute("UPDATE research_stages SET spec=? WHERE id=?", (json.dumps(spec), stage_id))
+        self.assertEqual(self.client.get("/api/research/runs/" + run["id"]).status_code, 404)
+        self.assertEqual(len(self.calls), 2)
+
     def test_direct_publication_rechecks_policy_after_inference(self):
         def withdraw(payload):
             with backend.workspace_transaction() as state:

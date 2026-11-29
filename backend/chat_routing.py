@@ -11,6 +11,15 @@ from backend.research_requirements import SCHEMA as REQUIREMENTS_SCHEMA, INSTRUC
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["route", "assessment"], "properties": {
     "route": {"type": "string", "enum": ["direct", "research", "clarify"]},
     "assessment": {**deepcopy(REQUIREMENTS_SCHEMA), "type": ["object", "null"]}}}
+# Preserve the exact earlier wire schema for completed direct-answer proofs.
+LEGACY_SCHEMA = deepcopy(SCHEMA)
+_ITEM_PROPERTIES = SCHEMA["properties"]["assessment"]["properties"]["items"]["items"]["properties"]
+_ITEM_PROPERTIES["period"]["description"] = (
+    "An explicit calendar/reporting date, span or named-event year, copied verbatim. Keep an event year "
+    "even when it also occurs inside the subject name. Null if unstated. Current/latest are not calendar periods.")
+_ITEM_PROPERTIES["freshness"]["description"] = (
+    "Explicitly requested evidence recency, such as current or latest, copied verbatim. Preserve it even "
+    "when period is null. Null only when evidence recency is unstated.")
 INSTRUCTIONS = """Choose only direct, research or clarify for the original new message.
 Use direct for ordinary conversation, explanations and edits of supplied content that need no new
 factual verification; assessment must be null. Do not answer in this stage. Use research for specific
@@ -144,7 +153,8 @@ def validate_saved_chat(run, database, *, secrets=()):
             if row is None or row[1] is None:
                 raise ValueError("The completed direct answer is unavailable.")
             spec, raw = map(json.loads, row)
-            if (spec.get("schema") != schema or spec.get("chat_scope") != admission_scope(route)
+            schemas = (SCHEMA, LEGACY_SCHEMA) if kind == "route" else (schema,)
+            if (spec.get("schema") not in schemas or spec.get("chat_scope") != admission_scope(route)
                     or spec.get("revision", 0) != 0 or route["model"] and spec.get("model") != route["model"]):
                 raise ValueError("The captured direct-answer scope changed.")
             safe_stage_content([spec, raw], {"protocol": "ollama"}, secrets=secrets)
