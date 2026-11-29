@@ -247,6 +247,7 @@ class ReviewedChatTests(unittest.TestCase):
         instant = [datetime(2026, 11, 28, 23, 59, 30, tzinfo=zone)]
         with patch.object(backend, "TIMEZONE", zone), \
                 patch.object(backend, "datetime", wraps=datetime) as server_datetime, \
+                patch("backend.provider.time.time", side_effect=lambda: instant[0].timestamp()), \
                 patch.object(backend.ResearchStore, "clock", side_effect=lambda: instant[0].timestamp()):
             server_datetime.now.side_effect = lambda timezone=None: instant[0].astimezone(timezone)
             with patch.object(backend, "execute_research_run"):
