@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from backend.research_requirements import SCHEMA as REQUIREMENTS_SCHEMA, RULES as REQUIREMENTS_RULES, validate_assessment
+from backend.research_requirements import SCHEMA as REQUIREMENTS_SCHEMA, INSTRUCTIONS as REQUIREMENTS_INSTRUCTIONS, validate_assessment
 
 
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["route", "assessment"], "properties": {
@@ -28,13 +28,18 @@ An edit of earlier conversation text still selects direct when it asks for no ne
 the direct stage receives eligible conversation and can request missing text. A reference to a prior
 answer is not itself subject-identity ambiguity. An edit requesting new/current facts still selects research.
 Return only the outer route/assessment JSON. The following requirements rules apply inside assessment:
-""" + REQUIREMENTS_RULES
+""" + REQUIREMENTS_INSTRUCTIONS
 INSTRUCTIONS += """
 Routing examples below include the outer object. Copy the actual objective's words, never these examples.
+For a pure edit, a reference to earlier Research is conversation context for the direct stage, not a
+new research subject or material identity ambiguity. For factual requests, keep the named subject,
+requested metric, calendar period and evidence recency separate; current/latest belongs in freshness.
+A missing calendar period does not remove explicit freshness: if the objective says current or latest,
+copy that exact word into each affected item's freshness even when period is null.
 Request: Shorten the previous Research answer without changing its facts or citations.
 Response: {"route":"direct","assessment":null}
-Request: Report current rainfall in Bergen.
-Response: {"route":"research","assessment":{"version":1,"decision":"ready","subjects":[{"id":"s1","kind":"topic","name":"Bergen","identifiers":[]}],"items":[{"id":"i1","subject_ids":["s1"],"criterion":"rainfall","period":null,"unit":null,"currency":null,"freshness":"current"}],"constraints":[],"clarifications":[]}}
+Request: Using 2026-11-20 as the reference date, report current rainfall in Bergen for 2026-11-20.
+Response: {"route":"research","assessment":{"version":1,"decision":"ready","subjects":[{"id":"s1","kind":"topic","name":"Bergen","identifiers":[]}],"items":[{"id":"i1","subject_ids":["s1"],"criterion":"rainfall","period":"2026-11-20","unit":null,"currency":null,"freshness":"current"}],"constraints":[],"clarifications":[]}}
 Request: Report Solvena revenue for FY2024 in USD using annual reports only. Do not browse.
 Response: {"route":"research","assessment":{"version":1,"decision":"ready","subjects":[{"id":"s1","kind":"company","name":"Solvena","identifiers":[]}],"items":[{"id":"i1","subject_ids":["s1"],"criterion":"revenue","period":"FY2024","unit":null,"currency":"USD","freshness":null}],"constraints":[{"kind":"source","strength":"require","item_ids":["i1"],"criterion":"using annual reports only"},{"kind":"search","strength":"forbid","item_ids":["i1"],"criterion":"Do not browse"}],"clarifications":[]}}
 Request: Research LMP stock price in kr.
@@ -44,11 +49,10 @@ MESSAGE = ("Return only the outer route and assessment JSON for the actual objec
            "research requires ready requirements with at least one subject and an item referencing its subject IDs; "
            "clarify requires a materially unresolved interpretation. Names, identifiers, criteria, qualifiers and "
            "constraint/clarification quotes must be exact contiguous objective substrings with original wording. "
-           "Keep each source or search restriction. Check each item's qualifiers independently: period is its "
-           "explicit calendar/reporting/event span or edition year, including a year also present in its subject "
-           "name. Freshness is explicitly requested evidence recency, such as current/latest. A recency-only "
-           "word is not a calendar/reporting period. Copy each qualifier verbatim. Either field can be null when unstated, and "
-           "both can be present. Never copy instruction wording or invent dates. Current or changing facts require research. "
+           "Keep each source or search restriction. Period is an explicit calendar/reporting span; freshness is "
+           "requested evidence recency. Freshness stays null unless the objective explicitly requests recency; "
+           "then copy that exact phrase into freshness, separately from any stated date in period. Never copy "
+           "instruction wording into fields. Leave unstated dates null. Current or changing facts require research. "
            "Extract the request; do not verify facts or answer it.")
 DIRECT_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["reply"],
                  "properties": {"reply": {"type": "string", "minLength": 1, "maxLength": 16000}}}
