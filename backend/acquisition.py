@@ -16,7 +16,7 @@ from backend.research import AMOUNTS, _date, _encoded, _identifier, _text
 from backend.research_requirements import validate_saved_assessment
 from backend.research_evidence import validate_saved_review
 from backend.research_stages import safe_stage_content
-from backend.web_search import ENDPOINT, SEARCH_TIMEOUT, WebSearch, targeted_limits
+from backend.web_search import ENDPOINT, SEARCH_TIMEOUT, SearchFailure, WebSearch, targeted_limits
 
 
 MAX_SPEC = 32768
@@ -302,7 +302,8 @@ class AcquisitionJournal:
             # A refused duplicate must never settle another caller's dispatch.
             dispatched = getattr(error, "dispatched", None)
             if dispatched is not False:
-                self._finish(attempt, booking, getattr(error, "outcome", "uncertain"))
+                self._finish(attempt, booking, getattr(error, "outcome", "uncertain"),
+                             http_status=error.http_status if isinstance(error, SearchFailure) else None)
             else:
                 self._finish(attempt, booking, "cancelled", expected="pending")
             raise
@@ -310,7 +311,11 @@ class AcquisitionJournal:
             raise ValueError("The acquisition owner changed; its late response was withheld.")
         return receipt
 
-    def _finish(self, attempt, booking, outcome, receipt=None, *, expected="dispatched"):
+    def _finish(self, attempt, booking, outcome, receipt=None, *, expected="dispatched", http_status=None):
+        # An optional diagnostic cannot invalidate accounting, even if a caller
+        # supplies a malformed or subsequently mutated exception capability.
+        if outcome != "failed" or type(http_status) is not int or not 100 <= http_status <= 599 or http_status == 200:
+            http_status = None
         with self.store._transaction() as db:
             record = self._record(db, attempt.attempt_id)
             if record["ledger_id"] != booking.request_id or record["run_id"] != attempt.run_id:
@@ -350,7 +355,8 @@ class AcquisitionJournal:
                        (state, _encoded(saved, MAX_SPEC) if saved is not None else None, self.store.stamp(), attempt.attempt_id))
             row = self.store._row(db, attempt.run_id)
             if row is not None and row[4] == "running" and row[7] == attempt.claim_token:
-                self.store._event(db, attempt.run_id, "acquisition_received" if saved is not None else "acquisition_failed")
+                self.store._event(db, attempt.run_id, "acquisition_received" if saved is not None else "acquisition_failed",
+                                  http_status=http_status)
             return saved is not None
 
     def _context(self, context_store):

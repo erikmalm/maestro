@@ -253,9 +253,21 @@ class ResearchStore:
             result["events"] = [dict(zip(("sequence", "at", "kind", "summary"), event)) for event in rows]
         return result
 
-    def _event(self, db, run_id, kind, summary=None):
+    def _event(self, db, run_id, kind, summary=None, *, http_status=None):
         if kind not in EVENTS or summary is not None and summary not in FAILURES.values():
             raise ValueError("Use a recorded research transition.")
+        if http_status is not None:
+            if (kind != "acquisition_failed" or summary is not None or type(http_status) is not int
+                    or not 100 <= http_status <= 599 or http_status == 200):
+                raise ValueError("Use a valid failed acquisition HTTP status.")
+            summary = f"Hosted search returned HTTP {http_status}. No automatic retry was attempted."
+            try:
+                from backend.research_stages import safe_stage_content
+                safe_stage_content(summary, {"protocol": "ollama"})
+            except (ValueError, OSError):
+                # Current-key rotation or an unavailable credential store can
+                # withhold a diagnostic, never roll back settled search usage.
+                summary = None
         previous = db.execute("SELECT MAX(sequence) FROM research_events WHERE run_id=?", (run_id,)).fetchone()[0] or 0
         if previous >= MAX_EVENTS:
             raise ValueError("Research activity exceeds its transition allowance.")

@@ -1054,7 +1054,7 @@ def execute_evidence_review(run, token, store):
 def execute_targeted_acquisition(run, token, store):
     """Fill one recorded gap through the existing journal, then review saved pins."""
     from backend.acquisition import AcquisitionJournal
-    from backend.web_search import SEARCH_TIMEOUT, TARGETED_RESPONSE_BYTES
+    from backend.web_search import SEARCH_TIMEOUT, TARGETED_RESPONSE_BYTES, SearchFailure
     from backend.research_stages import acquisition_tokens_fit, _held, _states
 
     if run["permissions"]["source_mode"] != "research":
@@ -1124,9 +1124,11 @@ def execute_targeted_acquisition(run, token, store):
         current = store.get(run["id"])
         if current["state"] == "running":
             execute_evidence_review(current, token, store)
-    except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, UnicodeError, RuntimeError):
+    except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, UnicodeError, RuntimeError) as error:
         # Controlled events retain the saved-only packet and all actual usage;
         # received excerpts have no citation until durable pins are published.
+        if isinstance(error, SearchFailure) and error.dispatched is True:
+            return  # The journal already recorded and settled this failure.
         store.acquisition_event(run["id"], token, "acquisition_not_saved" if received else "acquisition_unavailable")
 
 
