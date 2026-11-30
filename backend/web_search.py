@@ -111,9 +111,12 @@ class SearchBooking:
 
 
 class SearchFailure(ValueError):
-    def __init__(self, message, *, outcome, dispatched):
+    def __init__(self, message, *, outcome, dispatched, http_status=None):
+        if http_status is not None and (type(http_status) is not int or not 100 <= http_status <= 599 or http_status == 200):
+            raise ValueError("Use a valid failed search HTTP status.")
         super().__init__(message)
         self.outcome, self.dispatched = outcome, dispatched
+        self.http_status = http_status
 
 
 def _binding(key):
@@ -370,6 +373,11 @@ class WebSearch:
         # Imported here because stage/source safety validation reuses this module.
         from backend.research_stages import safe_stage_content
 
+        status = response.status_code
+        if type(status) is not int or not 100 <= status <= 599:
+            raise ValueError("Ollama search returned an invalid HTTP status.")
+        # A short numeric credential must not become a new diagnostic value.
+        http_status = None if key in str(status) else status
         if response.status_code == 429:
             wait = 60
             try:
@@ -379,15 +387,19 @@ class WebSearch:
                 pass
             with self.transaction() as state:
                 state["paused_until"] = (self.now() + timedelta(seconds=max(5, min(wait, 315360000)))).isoformat()
-            raise ValueError("Ollama search rate limit reached. Search is paused; no automatic retry will run.")
+            raise SearchFailure("Ollama search rate limit reached. Search is paused; no automatic retry will run.",
+                                outcome="failed", dispatched=True, http_status=http_status)
         if response.status_code in (401, 403):
             with self.transaction() as state:
                 if credentials.read(ENDPOINT)[0] == key:
                     state["config"]["enabled"] = False
                     state["tested_at"] = None
-            raise ValueError("Ollama rejected the search key or account access. Check the key and Ollama account.")
+            raise SearchFailure("Ollama rejected the search key or account access. Check the key and Ollama account.",
+                                outcome="failed", dispatched=True, http_status=http_status)
         if response.status_code != 200:
-            raise ValueError(f"Ollama search returned HTTP {response.status_code}. Check the service before retrying.")
+            message = (f"Ollama search returned HTTP {status}. Check the service before retrying." if http_status is not None else
+                       "Ollama search returned an unusable HTTP response. Check the service before retrying.")
+            raise SearchFailure(message, outcome="failed", dispatched=True, http_status=http_status)
         if booking.limits is not None and len(body) > booking.limits["max_response_bytes"]:
             raise ValueError("Ollama targeted search response exceeded its byte limit. No result was used.")
         data = json.loads(body)
