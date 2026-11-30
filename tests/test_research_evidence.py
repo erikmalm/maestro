@@ -130,6 +130,49 @@ class ResearchEvidenceTests(unittest.TestCase):
         raw["items"][0]["supports"][0].update(period=None)
         self.assertEqual(self.validate(raw, packet)["items"][0]["state"], "unavailable")
 
+    def test_bare_recency_period_cannot_make_old_or_newly_retrieved_excerpt_historical(self):
+        for period in ("current", "latest", "CURRENT", "Latest", " current "):
+            with self.subTest(period=period):
+                assessment = requirements(f"Research Acme revenue in USD for {period}.", period=period)
+                quote = f"Acme revenue for {period} was USD 42 million."
+                packet = evidence_packet(quote)
+                raw = review(quote, period=period)
+                for retrieved in ("2020-01-02T00:00:00+00:00", CHECKED_AT):
+                    with self.subTest(retrieved=retrieved):
+                        packet["sources"][0].update(retrieved_at=retrieved, stale=False)
+                        saved = self.validate(raw, packet, assessment)
+                        item = saved["items"][0]
+                        self.assertEqual((item["model_state"], item["state"]), ("covered", "unavailable"))
+                        self.assertEqual(item["supports"][0]["freshness_basis"], "fresh_origin_check_required")
+                        self.assertEqual(item["supports"][0]["quote"], quote)
+                        self.assertIsNone(item["supports"][0]["best_before"])
+                        self.assertEqual(validate_saved_review(saved, assessment), saved)
+
+    def test_bare_recency_guard_preserves_other_period_spans_and_current_ratio(self):
+        for period, criterion in (("2018", "revenue"), ("2026-10-23", "revenue"),
+                                  ("FY2024", "current ratio"), ("Tokyo 2020 Olympics", "revenue"),
+                                  ("current fiscal year", "revenue")):
+            with self.subTest(period=period, criterion=criterion):
+                assessment = requirements(f"Research Acme {criterion} for {period} in USD.",
+                                          criterion=criterion, period=period)
+                quote = f"Acme {criterion} for {period} was USD 42 million."
+                saved = self.validate(review(quote, period=period), evidence_packet(quote), assessment)
+                self.assertEqual(saved["items"][0]["state"], "covered")
+                self.assertEqual(saved["items"][0]["supports"][0]["freshness_basis"], "explicit_requested_period")
+                self.assertEqual(validate_saved_review(saved, assessment), saved)
+
+    def test_saved_unsafe_recency_period_review_is_not_accepted_as_canonical(self):
+        assessment = requirements("Research Acme current revenue in USD.", period="current")
+        quote = "Acme current revenue was USD 42 million."
+        old = self.validate(review(quote, period="current"), evidence_packet(quote), assessment)
+        item = old["items"][0]
+        item["state"] = "covered"
+        item["suitability_reason"] = ("All cited support meets the minimum temporal suitability policy; "
+                                      "this does not independently verify its facts.")
+        item["supports"][0].update(suitability="suitable", freshness_basis="explicit_requested_period")
+        with self.assertRaisesRegex(ValueError, "evidence review"):
+            validate_saved_review(old, assessment)
+
     def test_unspecified_only_accepts_non_temporal_requirement(self):
         assessment = requirements("Research Acme headquarters.", criterion="headquarters", period=None, currency=None)
         packet = evidence_packet("Acme headquarters are in Example City.")

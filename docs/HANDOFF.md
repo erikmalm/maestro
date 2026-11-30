@@ -4,12 +4,12 @@ Checkpoint: 2026-11-30, Europe/Stockholm. Check live GitHub before acting; this 
 
 ## Delivered on main
 
-- Main is `b02b193`: PR #57 bounded capture/storage (`63979fc`), then PR #58 keyword/domain/UTC-date Evidence search. Fresh Copilot reviews recommended approval; the user approved both merges. Main is clean and public Research remains saved-evidence-only.
+- Main is `218b304`: PR #57 bounded capture/storage, PR #58 Evidence search and the user-merged PR #65 bare-recency historical-period guard. Its file tree matches reviewed `cfbd176`; 909 backend tests/build and independent review pass. Public Research remains saved-evidence-only.
 - Accepted supplied source text is bounded at 256 KiB. Keep #36 open for remaining acceptance and #20 separate. Legacy chat retains its excerpt clipping.
 
 ## Candidates
 
-- **PR #65**, `fix/recency-period-guard`, based directly on main: bare `current`/`latest` cannot establish historical evidence when routing misfiles them as a period. **909 backend tests (175.869s)**, 65 focused checks and the fresh unchanged-frontend build pass; independent correctness/simplicity review is clear at `496413d`. Production **+2/-0**, tests **+68/-0**, docs **+11/-2**; no new abstraction or live calls. This prevents the specific false acceptance, without repairing routing or interpreting longer relative periods. It is independent of the candidate stack and still needs human merge approval.
+- **Stack refresh in progress:** main's merged guard is being integrated bottom-up through #59 -> #60 -> #64 -> #61. This also brings #59's already-reviewed HTTP-status diagnostics into the later candidates. Preserve the following earlier validation baselines until the refreshed combined checks finish; no acquisition retry, default cutover or further merge is implied.
 
 - **PR #59 / #29**, head `82f0fa3`, runtime `9a5416f`: safe numeric hosted HTTP failures are retained in existing activity without provider bodies/headers, duplicate unavailable events, accounting changes or retry. Independent reviews are clear; **932 backend tests (183.690s)**, 96 focused checks and 24 independent checks pass. The unchanged frontend retains its 127-browser/build baseline. Acquisition/reuse remains unverified after HTTP 402 below.
 
