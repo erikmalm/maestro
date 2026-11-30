@@ -1,8 +1,17 @@
 # Maestro session handoff
 
-Checkpoint: 2026-11-28, Europe/Stockholm. Check live GitHub before acting.
+Checkpoint: 2026-11-30, Europe/Stockholm. Check live GitHub before acting.
 
-## Current delivery
+## Current increment
+
+- Main is `b02b193`: PR #57 bounded source storage and PR #58 Evidence search are merged; public Research remains saved-evidence-only. For the separate #59 -> #60 -> #64 -> #61 candidate stack and #18 delivery sequence, use the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md). The user's Ollama restart and supported recovery released the unknown trial's holds without inference or retries; routing quality and hosted HTTP 402 remain unresolved.
+- `fix/recency-period-guard`, reviewed code `496413d`, is based directly on main. Bare `current`/`latest` (trimmed, case-insensitive) cannot establish a historical period. Old and newly retrieved excerpts remain unavailable, saved-review validation recomputes suitability, and synthetic API checks stop before writing or final acceptance. Genuine year/date/FY/event periods and `current ratio` retain existing behavior. This is not a routing fix or a general relative-period parser; records and sources are retained without migration.
+- Validation: **909 backend tests pass (175.869s)**, with 65 focused evidence/draft/final API checks and the fresh frontend production build. Frontend files are unchanged. All four new regression methods pass independently; before the fix they reproduced both recency-word answers being accepted. Independent correctness/simplicity review is clear at `496413d54b7ba659616822d9e768e2931d9c6c91`. Production **+2/-0**, tests **+68/-0**, docs **+11/-2**; no new abstraction, schema, dependency or datastore. Zero model/hosted calls for this change.
+- The user waived new Copilot requests because its budget is exhausted. Human approval remains required before any merge or default cutover.
+
+The remaining sections preserve the November 28 checkpoint; use the current links above for candidate status and next actions.
+
+## Historical delivery (November 28)
 
 - **PR #57 merged as `63979fc`**, with the same file tree as reviewed head
   `936ee28`. Fresh Copilot review [6096498883](https://github.com/erikmalm/maestro/pull/57#pullrequestreview-6096498883)
