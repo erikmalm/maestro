@@ -9,6 +9,8 @@ Checkpoint: 2026-11-30, Europe/Stockholm. Check live GitHub before acting; this 
 
 ## Candidates
 
+- **PR #65**, `fix/recency-period-guard`, based directly on main: bare `current`/`latest` cannot establish historical evidence when routing misfiles them as a period. **909 backend tests (175.869s)**, 65 focused checks and the fresh unchanged-frontend build pass; independent correctness/simplicity review is clear at `496413d`. Production **+2/-0**, tests **+68/-0**, docs **+11/-2**; no new abstraction or live calls. This prevents the specific false acceptance, without repairing routing or interpreting longer relative periods. It is independent of the candidate stack and still needs human merge approval.
+
 - **PR #59 / #29**, head `82f0fa3`, runtime `9a5416f`: safe numeric hosted HTTP failures are retained in existing activity without provider bodies/headers, duplicate unavailable events, accounting changes or retry. Independent reviews are clear; **932 backend tests (183.690s)**, 96 focused checks and 24 independent checks pass. The unchanged frontend retains its 127-browser/build baseline. Acquisition/reuse remains unverified after HTTP 402 below.
 
 - **PR #60 / #30**, head `197340b`, tested runtime `fe21ca4`, stacked on #59: one correction, **7 calls / 180 cumulative seconds** for new answers, existing token/spend/search caps. Its **947 backend / 26 Research browser tests and build**, focused checks and independent reviews remain the baseline. The latest local trials below now measure wrong-unit triage and a complete hybrid rewrite cycle, with a remaining calculation-category miss.
