@@ -1,6 +1,6 @@
 # Maestro session handoff
 
-Checkpoint: 2026-11-29, Europe/Stockholm. Check live GitHub before acting; this is a checkpoint, not a status feed. Follow `AGENTS.md`.
+Checkpoint: 2026-11-30, Europe/Stockholm. Check live GitHub before acting; this is a checkpoint, not a status feed. Follow `AGENTS.md`.
 
 ## Delivered on main
 
@@ -35,9 +35,11 @@ Since previous delivery head `1d2cbd7`, retained #61 production changes are **+4
 - **Latest direct parity passes its measured cases.** Three actual isolated writer calls (synthetic routes) and six actual route/writer calls pass the unchanged three-case checks and independent prose review. Fictional framing, USD 42 million, URL and retrieval date survive; genuine published-result followups disclose absent text and ask for it pasted. The prior accepted Research is explicitly synthetic (four model replies); no hosted search occurs. The new signal describes only navigation text already present in the owned chat. It does not dereference links or add source prose. A full source-context adapter still requires provenance/withdrawal handling across publication, reads and future history; do not imply it exists. Earlier failed direct receipts remain preserved. Those completed trials released their allowances; a newer unknown Devstral attempt is recorded below.
 
 
-**Current continuation / recovery gate:** runtime `2476551` has exactly the tracked tree of `1f41a3d`; the prompt-composition experiment was reverted after trading errors. The rechecked original pair scored 1/2 (sport varies), and four separately frozen development controls scored gpt-oss **2/4**, simplified-prompt gpt-oss **2/4**, and Qwen 2.5 7B **0/4**. Devstral's first control reached 45 seconds with **unknown completion**; remaining cases stopped. This continuation used **15 actual local attempts / zero hosted searches**; saved model choices and defaults are unchanged.
+**Latest continuation and recovery:** runtime `2476551` has exactly the tracked tree of `1f41a3d`; the prompt-composition experiment was reverted after trading errors. The rechecked original pair scored 1/2 (sport varies), and four separately frozen development controls scored gpt-oss **2/4**, simplified-prompt gpt-oss **2/4**, and Qwen 2.5 7B **0/4**. Devstral's first control reached 45 seconds with **unknown completion**; remaining cases stopped. This continuation used **15 actual local attempts / zero hosted searches**; saved model choices and defaults are unchanged.
 
-**Do not make more inference calls until supported recovery.** The unknown source workspace is `%TEMP%/maestro-requirements-quality-_ltt1_kd/private/workspace.sqlite3`, entry `544550184fd747408b5b6537c205f793`, original endpoint `http://127.0.0.1:11434`. Its one-call / 20,428-token / 45-second reservation remains held. Preserve the original report and ledger. A verified one-shot shared-Ollama restart plan is prepared at `%TEMP%/maestro-routing-restart-20261129-baeb34fee18d449aa88235bdcdab5b09/restart_ollama.ps1`; user approval is pending because restarting can interrupt other local AI apps. Recovery must use the existing Provider method after restart, not database edits. The pinned, independently reviewed helper is `%TEMP%/maestro-unknown-recovery-20261129-3_9u8rt4/recover_unknown.py` (`--execute --restart-confirmed` only after restart); eight offline checks pass and its default read-only plan performs no API calls. The restart plan has independent static review and a successful no-execution identity check. Neither plan has executed.
+**Recovery completed on November 30 after the user restarted Ollama.** New app/server identities and the loopback listener were verified. The reviewed helper used only the existing `Provider.recover_local` method and one credential-free `GET /api/ps`: zero inference, hosted requests, retries or assistant-initiated restarts. Independent read-only audit confirms every trial run/stage reservation is zero, no pending provider/stage/finishing rows remain, and the linked message's usage stays unknown with null token counts. The prior attempt is conservatively charged one call / 20,428 tokens; its run's 180 seconds is the elapsed cap, not measured inference time.
+
+Preserve the original unknown report and ledger history at `%TEMP%/maestro-requirements-quality-_ltt1_kd/private/workspace.sqlite3`, entry `544550184fd747408b5b6537c205f793`. The original report and before-image hashes are unchanged. The separate receipt is `%TEMP%/maestro-unknown-recovery-20261129-3_9u8rt4/recovery-receipt.json`; eight offline recovery checks plus independent post-recovery audit pass. The prepared assistant restart script was never executed. This resolves only the local recovery gate; routing quality and hosted HTTP 402 remain unresolved.
 
 Key receipts remain outside Git under `%TEMP%`:
 
@@ -47,7 +49,8 @@ Key receipts remain outside Git under `%TEMP%`:
 | Frozen development controls | `maestro-qualifier-controls-20261129-t9vzcob8/` |
 | Control baseline / rejected simplification | `maestro-qualifier-control-trial-6gs0brn1/report.json` / `maestro-qualifier-control-trial-rte0l8ye/report.json` |
 | Qwen comparison | `maestro-qualifier-control-trial-50923u67/report.json` |
-| **Unrecovered Devstral unknown** | `maestro-qualifier-control-trial-cq5y1vv6/report.json` |
+| Original Devstral unknown (preserved) | `maestro-qualifier-control-trial-cq5y1vv6/report.json` |
+| November 30 supported recovery | `maestro-unknown-recovery-20261129-3_9u8rt4/recovery-receipt.json` |
 | #59 failed retry | `maestro-pr59-live-oyz1wl61/report.json` |
 | November 29 HTTP 402 check | `maestro-pr59-live-mfvzqaf_/report.json` |
 | Latest routing 8/10 | `maestro-requirements-quality-euylpprg/report.json` |
@@ -65,7 +68,7 @@ Preserve the original 45-second unknown trial at `maestro-pr59-live-6ubiikvu/rep
 
 ## Next steps
 
-1. Obtain approval for the shared Ollama restart and recover the retained unknown trial before further inference.
+1. Local recovery is complete; retain its conservative accounting and do not replay the original unknown request.
 2. Resolve hosted access after HTTP 402; another acceptance attempt requires new bounded authorization. Acquisition plus exact saved reuse remains a merge gate for #59.
 3. Keep #60's measured correction success and calculation-category limitation explicit. Core dependencies are #59 -> #60 -> validation-only #64 -> #61. Merge only after human approval; retarget stacked branches afterward.
 4. Resolve the remaining routing qualifier failures before default cutover/caller migration and #31 retirement. The finite direct/missing-text cases now pass; published Research still stores only a result link. A validated source-context adapter is separate work, not permission to copy unbound source prose into chat.
