@@ -120,10 +120,20 @@ class ResearchHttpStatusTests(unittest.TestCase):
                 fixture.search._response(booking, key, httpx.Response(402), b"")
             self.assertIsNone(raised.exception.http_status)
             self.assertNotIn(key, str(raised.exception))
-        with self.case() as fixture:
-            run = self.failed_run(fixture, 402,
-                hook=lambda: fixture.archive_fixture.keys.update({ENDPOINT: "402"}))
-            self.assertFalse(any("402" in event["summary"] for event in run["events"]))
+        original = research_stages.safe_stage_content
+
+        def rotated(value, config, **kwargs):
+            if value == "Hosted search returned HTTP 402. No automatic retry was attempted.":
+                # Rotate during the real diagnostic check, without leaving a
+                # short key to collide with unrelated run IDs or timestamps.
+                with patch.dict(fixture.archive_fixture.keys, {ENDPOINT: "402"}):
+                    return original(value, config, **kwargs)
+            return original(value, config, **kwargs)
+
+        with self.case() as fixture, patch.object(research_stages, "safe_stage_content", side_effect=rotated):
+            run = self.failed_run(fixture, 402)
+            failed = [event for event in run["events"] if event["kind"] == "acquisition_failed"]
+            self.assertEqual([event["summary"] for event in failed], [EVENTS["acquisition_failed"]])
 
     def test_unavailable_diagnostic_credentials_do_not_rollback_accounting(self):
         original = research_stages.safe_stage_content
