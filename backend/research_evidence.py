@@ -292,6 +292,8 @@ def _suitability(support, item, assessment, checked):
     if scope == "refresh" or _freshness_required(item, assessment):
         return "unavailable", "fresh_origin_check_required"
     if scope == "historical":
+        if (item["period"] or "").strip().casefold() in {"current", "latest"}:
+            return "unavailable", "fresh_origin_check_required"
         if item["period"] is not None and support["period"] == item["period"]:
             return "suitable", "explicit_requested_period"
         return "unavailable", "requested_period_not_established"

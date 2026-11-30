@@ -100,6 +100,31 @@ class ResearchFinalReviewApiTests(unittest.TestCase):
         self.assertTrue(all("tools" not in call[2] for call in self.fixture.fixture.fixture.chats()))
         self.assert_usage(run)
 
+    def test_recency_words_misfiled_as_period_cannot_reach_writer_or_acceptance(self):
+        for period in ("current", "latest"):
+            with self.subTest(period=period), self.isolated_case() as case:
+                evidence = case.fixture.fixture
+                evidence.raw["items"][0]["period"] = period
+                quote = f"Acme {period} revenue in USD was 10."
+                evidence.capture(quote)
+                snapshot = evidence.archive_fixture.source_snapshot()
+                evidence.review_builder = lambda selected: {"version": 1, "items": [{
+                    "item_id": "i1", "state": "covered", "reason": "Synthetic historical classification.",
+                    "supports": [evidence.support(selected, quote=quote, period=period)]}]}
+                case.fixture.writer_builder = lambda selected: {"version": 2, "items": {row["item_id"]: {
+                    "kind": "fact", "text": quote, "support_indexes": [0], "gap_reason": None}
+                    for row in selected["coverage"]["items"] if row["state"] == "covered"}}
+                payload = evidence.fixture.payload(workflow="research_answer",
+                    request=f"Research Acme {period} revenue in USD.")
+                run = evidence.fixture.get(case.submit(payload)["run"]["id"])
+                self.assertEqual((run["state"], run["final_review"]["outcome"]), ("partial", "unverifiable"))
+                self.assertEqual(run["evidence_review"]["items"][0]["model_state"], "covered")
+                self.assertEqual(run["evidence_review"]["items"][0]["state"], "unavailable")
+                self.assertEqual(case.fixture.writer_inputs, [])
+                self.assertEqual(case.inputs, [])
+                self.assertEqual(evidence.archive_fixture.source_snapshot(), snapshot)
+                case.assert_usage(run, calls=2)
+
     def test_slow_requirements_preserve_finishing_time_for_evidence_and_answer(self):
         self.capture()
         clock = {"now": None}
