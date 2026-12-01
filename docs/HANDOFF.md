@@ -1,6 +1,6 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-01, Europe/Stockholm. Resume audit only; application/runtime results below are from November 30. Check live GitHub before acting; this is a checkpoint, not a status feed. Follow `AGENTS.md`. This routing-branch handoff is newer than main's handoff, which links here.
+Checkpoint: 2026-12-01, Europe/Stockholm. Evidence preservation complete; application/runtime results below are from November 30. Check live GitHub before acting; this is a checkpoint, not a status feed. Follow `AGENTS.md`. This routing-branch handoff is newer than main's handoff, which links here.
 
 ## Delivered on main
 
@@ -45,7 +45,19 @@ Since previous delivery head `1d2cbd7`, retained #61 production changes are **+4
 
 Preserve the original unknown report and ledger history at `%TEMP%/maestro-requirements-quality-_ltt1_kd/private/workspace.sqlite3`, entry `544550184fd747408b5b6537c205f793`. The original report and before-image hashes are unchanged. The separate receipt is `%TEMP%/maestro-unknown-recovery-20261129-3_9u8rt4/recovery-receipt.json`; eight offline recovery checks plus independent post-recovery audit pass. The prepared assistant restart script was never executed. This resolves only the local recovery gate; routing quality and hosted HTTP 402 remain unresolved.
 
-Key receipts remain outside Git under `%TEMP%`. The committed summaries are enough to resume planning, but raw reports, private harnesses and trial databases are not durable repo artifacts and may be removed by temporary-file cleanup. Check their existence before relying on them; do not reconstruct an unknown-completion ledger or repeat a live request to replace missing evidence. The rejected `d22c7fc` experiment is preserved only in the local `fix/routing-extraction-checklist` branch/worktree, not pushed.
+**Permanent private evidence archive:** `C:\Users\malme\AppData\Local\Maestro\handoff-evidence\2026-12-01-resume`. Read its `README.txt` and `retention-manifest.json` before inspecting archived data. The December 1 preservation pass copied **168 files / 38 artifact roots / 7,039,196 source bytes**, including **36 SQLite files**, complete linked synthetic archive/index workspaces, private harnesses and recovery before-images. Every source and copied file's size/SHA-256 matched before and after copying; originals remain unchanged. No model/hosted call, restart, application change or merge ran. Only documentation is added to Git.
+
+| Archive file (relative to the permanent root) | SHA-256 |
+| --- | --- |
+| `retention-manifest.json` | `71b152adbb0a1296f1d99943c9cea4a6ee6460835f402a2860d7e9c8659c8b9e` |
+| `retention-plan.json` | `b3fcc0cffcd74eb95f6c0afbeaf32fd6cf6ebe9cebf8c2e4ac585df2ad066a67` |
+| `repository/rejected-routing-history.bundle` | `9887df3d5e1b4ab4ef919a234267aae7066e38406253fc22885e3e78a52e49b9` |
+| `preserve_evidence.py` | `d068394f915be405ec069b9e6114eb37639c5c362ee0e8eb44baf0b16cf4bd37` |
+| `independent-verification.json` | `0c9fa40f80b3c3599138181db34a6fed7f4bde171656df69cab9896a61d58432` |
+
+The manifest maps each original absolute path to its preserved relative path and per-file hash. Resolve the receipt names in the table below under the permanent root's `artifacts/` directory; their historical `%TEMP%` originals still exist but are no longer required for preservation. Reports, scripts and databases retain their original bytes and embedded paths. Use the mapping instead of editing them. Do not execute archived harnesses or the stale restart helper; inspect, copy and deliberately re-pin a new reviewed harness before any separately authorized live trial. The utility's `verify` mode checks copies/bundle without trial execution or source TEMP files.
+
+The Git bundle preserves full history for rejected experiment `d22c7fcbc87c73ad95ca4647281c55fc3ed07a6f` (`fix/routing-extraction-checklist`) and pre-split backup `6e94635d5a77a195a07928c35ddd6c75cf51578a`. Independent verification imported both exact refs and verified baseline ancestry in a fresh empty bare repository using only the local bundle. The rejected experiment remains outside the active PR and is not adopted. Raw artifacts/bundle remain local and outside Git; using them on another computer requires copying this private archive separately.
 
 | Check | Receipt |
 | --- | --- |
