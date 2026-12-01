@@ -1,6 +1,6 @@
 # Maestro session handoff
 
-Checkpoint: 2026-11-30, Europe/Stockholm. Check live GitHub before acting; this is a checkpoint, not a status feed. Follow `AGENTS.md`.
+Checkpoint: 2026-12-01, Europe/Stockholm. Resume audit only; application/runtime results below are from November 30. Check live GitHub before acting; this is a checkpoint, not a status feed. Follow `AGENTS.md`. This routing-branch handoff is newer than main's handoff, which links here.
 
 ## Delivered on main
 
@@ -45,7 +45,7 @@ Since previous delivery head `1d2cbd7`, retained #61 production changes are **+4
 
 Preserve the original unknown report and ledger history at `%TEMP%/maestro-requirements-quality-_ltt1_kd/private/workspace.sqlite3`, entry `544550184fd747408b5b6537c205f793`. The original report and before-image hashes are unchanged. The separate receipt is `%TEMP%/maestro-unknown-recovery-20261129-3_9u8rt4/recovery-receipt.json`; eight offline recovery checks plus independent post-recovery audit pass. The prepared assistant restart script was never executed. This resolves only the local recovery gate; routing quality and hosted HTTP 402 remain unresolved.
 
-Key receipts remain outside Git under `%TEMP%`:
+Key receipts remain outside Git under `%TEMP%`. The committed summaries are enough to resume planning, but raw reports, private harnesses and trial databases are not durable repo artifacts and may be removed by temporary-file cleanup. Check their existence before relying on them; do not reconstruct an unknown-completion ledger or repeat a live request to replace missing evidence. The rejected `d22c7fc` experiment is preserved only in the local `fix/routing-extraction-checklist` branch/worktree, not pushed.
 
 | Check | Receipt |
 | --- | --- |
@@ -74,9 +74,10 @@ Preserve the original 45-second unknown trial at `maestro-pr59-live-6ubiikvu/rep
 ## Next steps
 
 1. Local recovery is complete; retain its conservative accounting and do not replay the original unknown request.
-2. Resolve hosted access after HTTP 402; another acceptance attempt requires new bounded authorization. Acquisition plus exact saved reuse remains a merge gate for #59.
+2. The user's pending action is to check the hosted provider's account access, quota and billing status behind HTTP 402 and report when access is restored. The exact cause is unknown. Then prepare/re-pin and independently review one acquisition/reuse check; another hosted attempt requires new bounded authorization. Acquisition plus exact saved reuse remains a merge gate for #59.
 3. Keep #60's measured correction success and calculation-category limitation explicit. Core dependencies are #59 -> #60 -> validation-only #64 -> #61. Merge only after human approval; retarget stacked branches afterward.
-4. Resolve the remaining routing qualifier failures before default cutover/caller migration and #31 retirement. The finite direct/missing-text cases now pass; published Research still stores only a result link. A validated source-context adapter is separate work, not permission to copy unbound source prose into chat.
+4. Immediate autonomous work: prepare one bounded model/reasoning comparison for qualifier extraction using the existing frozen cases and guarded runner. Select and document the exact installed model/configuration, case set, call/time/token bounds and stop conditions, and obtain independent review before execution. No new comparison harness or call has yet been prepared or run. The prior comparison phase used 19/26 local attempts; at most seven remain within that original ceiling, which is not fresh permission for a different purpose. Check existing authorization and obtain any required bounded approval before inference. Keep schemas, validators, graders and rollout defaults unchanged; do not retain another prompt variant without passing the agreed controls.
+5. Routing qualifier failures still gate default cutover/caller migration and #31 retirement. The finite direct/missing-text cases now pass; published Research still stores only a result link. A validated source-context adapter is separate work, not permission to copy unbound source prose into chat. Human approval is required for every further merge; PR #65 is already merged.
 
 ## Working bounds
 
@@ -91,6 +92,7 @@ Argus at `C:\GitHub\argus` was inspected read-only. It owns market/financial/por
 | `C:\GitHub\maestro-research-http-status` | Preserved independent #59 status review tree |
 | `C:\GitHub\maestro-review-triage` | PR #60 |
 | `C:\GitHub\maestro-reviewed-chat-routing` | #38 opt-in candidate |
+| `C:\GitHub\maestro-routing-extraction-checklist` | Rejected local-only experiment `d22c7fc`; preserve, do not adopt |
 | `C:\GitHub\maestro-index-storage-accounting` | Separate partial #20 file-size/unknown-label candidate |
 | `C:\GitHub\maestro-native-shutdown-fix` | Separate #56 Windows native-loop candidate |
 | `C:\GitHub\maestro-retained-quality-trials` | Split #64, `fix/retained-research-trials` |
