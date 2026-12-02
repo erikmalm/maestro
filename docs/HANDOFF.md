@@ -1,8 +1,16 @@
 # Maestro session handoff
 
-Checkpoint: 2026-11-30, Europe/Stockholm. Check live GitHub before acting.
+Checkpoint: 2026-12-02, Europe/Stockholm. Check live GitHub before acting.
 
-## Current increment
+## PR #62 refresh
+
+- Draft #62 is refreshed by a normal merge onto main `218b304`; reviewed runtime `90da6c1b1362abdabd863f5ab7d471ffc5985e5a` preserves the existing native Windows HTTP Selector loop fix. Independent correctness/simplicity review is clear: worker loop policy, security checks and shutdown assertions remain unchanged. No new abstraction, dependency or datastore.
+- All **910 backend tests pass (190.091s)** with the pinned project environment, including all nine native lifecycle/security checks and the forced-reset/default-worker-loop regression. The earlier 60-case/240-reset stress result remains the historical baseline. The refresh adds no production/test lines; the PR's main-relative change is production **+3/-0**, tests **+41/-0**, with documentation counted separately.
+- Zero model/hosted calls; tests use owned disposable synthetic servers. Existing personal data/services are preserved. No GitHub push, PR merge or default rollout occurred. New Copilot requests remain waived for exhausted review budget; human merge approval remains required.
+
+The sections below preserve the inherited November 30 checkpoint. Use the linked routing handoff for the current core delivery sequence; #62 remains independent.
+
+## Historical main checkpoint (November 30)
 
 - Main is `b02b193`: PR #57 bounded source storage and PR #58 Evidence search are merged; public Research remains saved-evidence-only. For the separate #59 -> #60 -> #64 -> #61 candidate stack and #18 delivery sequence, use the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md). The user's Ollama restart and supported recovery released the unknown trial's holds without inference or retries; routing quality and hosted HTTP 402 remain unresolved.
 - `fix/recency-period-guard`, reviewed code `496413d`, is based directly on main. Bare `current`/`latest` (trimmed, case-insensitive) cannot establish a historical period. Old and newly retrieved excerpts remain unavailable, saved-review validation recomputes suitability, and synthetic API checks stop before writing or final acceptance. Genuine year/date/FY/event periods and `current ratio` retain existing behavior. This is not a routing fix or a general relative-period parser; records and sources are retained without migration.
