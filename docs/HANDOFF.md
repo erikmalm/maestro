@@ -1,8 +1,15 @@
 # Maestro session handoff
 
-Checkpoint: 2026-11-30, Europe/Stockholm. Check live GitHub before acting.
+Checkpoint: 2026-12-02, Europe/Stockholm. PR #63 readiness refresh; check live GitHub before acting.
 
 ## Current increment
+
+- **PR #63 / partial #20**, reviewed runtime `f4089506eccd48a9c0cb957f298aceebcefb1ea3`, is refreshed onto main `218b304` (including merged PR #65). Its metadata-only private-index logical file sizes and truthful unknown allocation/cloud labels are unchanged. Independent correctness/simplicity review is clear; this refresh adds no production code, tests, abstraction, dependency or datastore.
+- Refreshed validation: **918 backend tests pass (159.707s)**, **126 browser tests pass (1.6m)** and the production build passes. All 50 focused accounting/status/store checks pass. The first full run had only the known #56 Windows Proactor shutdown failure (918 tests, 192.801s); all eight native checks then passed independently (13.213s) before the complete passing rerun. No shutdown guard or timeout changed. The unchanged frontend retains its earlier desktop/mobile visual-inspection baseline.
+- Base-relative application production **+50/-6**, tests **+178/-2**; documentation is separate. The existing small `_index_file_bytes` helper samples only four fixed file names and ancestor metadata; it neither measures physical allocation nor traverses the archive. Keep #20/#36 open. All workspaces/transports were synthetic; zero live model/hosted calls, personal-data migration, PR merge or default cutover.
+- Main remains saved-evidence-only. The #59 -> #60 -> #64 -> #61 stack and remaining hosted/routing gates are recorded in the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md). New Copilot requests remain waived because its budget is exhausted; human merge approval is still required.
+
+## Historical recency-guard checkpoint (November 30)
 
 - Main is `b02b193`: PR #57 bounded source storage and PR #58 Evidence search are merged; public Research remains saved-evidence-only. For the separate #59 -> #60 -> #64 -> #61 candidate stack and #18 delivery sequence, use the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md). The user's Ollama restart and supported recovery released the unknown trial's holds without inference or retries; routing quality and hosted HTTP 402 remain unresolved.
 - `fix/recency-period-guard`, reviewed code `496413d`, is based directly on main. Bare `current`/`latest` (trimmed, case-insensitive) cannot establish a historical period. Old and newly retrieved excerpts remain unavailable, saved-review validation recomputes suitability, and synthetic API checks stop before writing or final acceptance. Genuine year/date/FY/event periods and `current ratio` retain existing behavior. This is not a routing fix or a general relative-period parser; records and sources are retained without migration.
