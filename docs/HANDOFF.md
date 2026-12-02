@@ -4,9 +4,9 @@ Checkpoint: 2026-12-02, Europe/Stockholm. Check live GitHub before acting.
 
 ## PR #62 refresh
 
-- Draft #62 is refreshed by a normal merge onto main `218b304`; reviewed runtime `90da6c1b1362abdabd863f5ab7d471ffc5985e5a` preserves the existing native Windows HTTP Selector loop fix. Independent correctness/simplicity review is clear: worker loop policy, security checks and shutdown assertions remain unchanged. No new abstraction, dependency or datastore.
+- PR #62 is refreshed by a normal merge onto main `218b304`; reviewed runtime `90da6c1b1362abdabd863f5ab7d471ffc5985e5a` preserves the existing native Windows HTTP Selector loop fix. Independent correctness/simplicity review is clear: worker loop policy, security checks and shutdown assertions remain unchanged. No new abstraction, dependency or datastore.
 - All **910 backend tests pass (190.091s)** with the pinned project environment, including all nine native lifecycle/security checks and the forced-reset/default-worker-loop regression. The earlier 60-case/240-reset stress result remains the historical baseline. The refresh adds no production/test lines; the PR's main-relative change is production **+3/-0**, tests **+41/-0**, with documentation counted separately.
-- Zero model/hosted calls; tests use owned disposable synthetic servers. Existing personal data/services are preserved. No GitHub push, PR merge or default rollout occurred. New Copilot requests remain waived for exhausted review budget; human merge approval remains required.
+- Zero model/hosted calls; tests use owned disposable synthetic servers. Existing personal data/services are preserved. No PR merge or default rollout occurred. New Copilot requests remain waived for exhausted review budget; human merge approval remains required.
 
 The sections below preserve the inherited November 30 checkpoint. Use the linked routing handoff for the current core delivery sequence; #62 remains independent.
 
