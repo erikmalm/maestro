@@ -1,8 +1,9 @@
 """Runner and grading checks with fake local transports, never model inference."""
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -98,14 +99,14 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
             runner.allowed_request(request, target, MODEL, SCHEMA, counts)
 
     def run_fake(self, directory, cases, *, routing=True, unknown=False, read_failure=False, invalid=False,
-                 null_message=False, context_tokens=None):
+                 null_message=False, context_tokens=None, thinking=None, metadata=None):
         payloads = []
 
         def response(request):
             if request.url.path == "/api/tags":
                 data = {"models": [{"name": MODEL, "details": {"format": "gguf"}}]}
             elif request.url.path == "/api/show":
-                data = {"details": {"format": "gguf"}, "capabilities": ["completion"]}
+                data = metadata if metadata is not None else {"details": {"format": "gguf"}, "capabilities": ["completion"]}
             else:
                 payloads.append(json.loads(request.content))
                 if unknown:
@@ -133,6 +134,8 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
         arguments = ["quality", "--model", MODEL, *(["--routing"] if routing else [])]
         if context_tokens is not None:
             arguments.extend(["--context-tokens", str(context_tokens)])
+        if thinking is not None:
+            arguments.extend(["--thinking", thinking])
         for case in cases:
             arguments.extend(["--case", case["id"]])
         with patch("sys.argv", arguments), patch.object(runner.tempfile, "mkdtemp", return_value=directory), \
@@ -169,6 +172,75 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
             self.assertTrue(any(report["results"][0]["reserved"].values()))
             self.assertTrue(any(row["status"] == "reserved" for row in report["provider_accounting"]))
             self.assertTrue(Path(directory).exists())
+
+    def test_explicit_thinking_uses_advertised_boolean_or_named_value_and_reports_sent_profile(self):
+        for option, value in (("on", True), ("off", False), ("low", "low"), ("medium", "medium"), ("high", "high")):
+            metadata = {"details": {"format": "gguf"}, "capabilities": ["completion"],
+                        "thinking": {"values": [value]}}
+            with self.subTest(option=option), tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+                code, report, payloads = self.run_fake(directory, load_routing_cases()[:1],
+                                                      thinking=option, metadata=metadata)
+                self.assertEqual(code, 0, report)
+                self.assertIs(type(payloads[0]["think"]), type(value))
+                self.assertEqual(payloads[0]["think"], value)
+                self.assertEqual(report["requested_thinking"], option)
+                self.assertEqual(report["advertised_thinking_values"], [value])
+                self.assertEqual(report["results"][0]["sent_thinking"], {"present": True, "value": value})
+                self.assertEqual((payloads[0]["options"]["num_ctx"], payloads[0]["options"]["num_predict"]), (32768, 1024))
+                self.assertEqual(report["results"][0]["synthetic_inference_calls"], 1)
+
+    def test_default_thinking_keeps_production_low_false_or_absent_and_reports_exact_payload(self):
+        for thinking, expected in (({"values": ["low", "high"]}, "low"), ({"values": [False, True]}, False), (None, None)):
+            metadata = {"details": {"format": "gguf"}, "capabilities": ["completion"]}
+            if thinking is not None:
+                metadata["thinking"] = thinking
+            with self.subTest(thinking=thinking), tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+                code, report, payloads = self.run_fake(directory, load_routing_cases()[:1], metadata=metadata)
+                self.assertEqual(code, 0, report)
+                self.assertIsNone(report["requested_thinking"])
+                self.assertEqual("think" in payloads[0], expected is not None)
+                self.assertEqual(payloads[0].get("think"), expected)
+                self.assertEqual(report["results"][0]["sent_thinking"],
+                                 {"present": expected is not None, "value": expected})
+
+    def test_unsupported_or_malformed_thinking_stops_before_any_model_stage(self):
+        for thinking in (None, {}, {"values": []}, {"values": [False]}, {"values": [1]},
+                         {"values": [True, 1]}, {"values": "true"}, {"values": [None]}):
+            metadata = {"details": {"format": "gguf"}, "capabilities": ["completion"]}
+            if thinking is not None:
+                metadata["thinking"] = thinking
+            with self.subTest(thinking=thinking), tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+                code, report, payloads = self.run_fake(directory, load_routing_cases()[:1],
+                                                      thinking="on", metadata=metadata)
+                self.assertEqual((code, payloads, report["results"]), (1, [], []))
+                self.assertIn("thinking", report["setup_error"])
+                self.assertFalse(report["recovery_required"])
+                self.assertEqual(report["provider_accounting"], [])
+                with closing(sqlite3.connect(Path(report["workspace"]) / "private" / "workspace.sqlite3")) as db:
+                    self.assertEqual(db.execute("SELECT COUNT(*) FROM research_stages").fetchone()[0], 0)
+
+    def test_thinking_transport_mismatch_is_refused_before_counting_or_dispatch(self):
+        body = {"model": MODEL, "format": SCHEMA, "stream": False, "messages": []}
+        for actual in (None, False, 1, "true"):
+            counts = {"actual": 0}
+            payload = {**body, **({"think": actual} if actual is not None else {})}
+            request = httpx.Request("POST", "http://127.0.0.1:11434/api/chat", json=payload)
+            with self.subTest(actual=actual), self.assertRaisesRegex(AssertionError, "thinking"):
+                runner.allowed_request(request, urlsplit("http://127.0.0.1:11434"), MODEL, SCHEMA, counts, thinking=True)
+            self.assertEqual(counts["actual"], 0)
+
+    def test_explicit_thinking_unknown_stops_remaining_cases_with_raw_holds(self):
+        metadata = {"details": {"format": "gguf"}, "capabilities": ["completion"],
+                    "thinking": {"values": [False, True]}}
+        with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+            code, report, payloads = self.run_fake(directory, load_routing_cases(), unknown=True,
+                                                  thinking="on", metadata=metadata)
+            self.assertEqual((code, len(payloads), len(report["results"])), (2, 1, 1))
+            self.assertIs(payloads[0]["think"], True)
+            self.assertEqual(report["results"][0]["sent_thinking"], {"present": True, "value": True})
+            self.assertTrue(report["recovery_required"])
+            self.assertTrue(any(report["results"][0]["reserved"].values()))
+            self.assertTrue(any(row["status"] == "reserved" for row in report["provider_accounting"]))
 
     def test_read_exception_preserves_unverifiable_case_and_accounting_without_retry(self):
         with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
