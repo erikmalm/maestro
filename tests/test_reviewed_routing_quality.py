@@ -99,7 +99,7 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
             runner.allowed_request(request, target, MODEL, SCHEMA, counts)
 
     def run_fake(self, directory, cases, *, routing=True, unknown=False, read_failure=False, invalid=False,
-                 null_message=False, context_tokens=None, thinking=None, metadata=None):
+                 null_message=False, context_tokens=None, thinking=None, metadata=None, response_fields=None):
         payloads = []
 
         def response(request):
@@ -116,6 +116,8 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
                         "prompt_eval_count": 101, "eval_count": 17}
                 if null_message:
                     data["message"] = None
+                if response_fields is not None:
+                    data.update(response_fields)
             return httpx.Response(200, json=data, request=request)
 
         def sync(transport, request):
@@ -171,7 +173,64 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
             self.assertEqual(report["results"][0]["failures"], ["unknown_completion"])
             self.assertTrue(any(report["results"][0]["reserved"].values()))
             self.assertTrue(any(row["status"] == "reserved" for row in report["provider_accounting"]))
+            self.assertIsNone(report["results"][0]["actual_completion"])
             self.assertTrue(Path(directory).exists())
+
+    def test_real_completion_metadata_survives_synthetic_reply_without_thinking_text(self):
+        case = load_routing_cases()[0]
+        marker = "PRIVATE_COMPLETION_THINKING_67\u03a9"
+        fields = {"done_reason": "stop", "message": {"content": json.dumps(raw(case)), "thinking": marker}}
+        with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+            code, report, payloads = self.run_fake(directory, [case], response_fields=fields)
+            self.assertEqual((code, len(payloads)), (0, 1))
+            row = report["results"][0]
+            self.assertEqual(row["synthetic_inference_calls"], 1)
+            self.assertEqual(row["actual_completion"], {
+                "done": True, "done_reason": "stop", "thinking_characters": len(marker)})
+            self.assertNotIn("PRIVATE_COMPLETION_THINKING_67", json.dumps(report))
+            database = Path(report["workspace"]) / "private" / "workspace.sqlite3"
+            self.assertNotIn(b"PRIVATE_COMPLETION_THINKING_67", database.read_bytes())
+            self.assertTrue(all(entry["status"] == "settled" for entry in report["provider_accounting"]))
+
+    def test_length_metadata_does_not_accept_empty_or_incomplete_visible_json(self):
+        for content in ("", '{"route":'):
+            fields = {"done_reason": "length", "message": {"content": content, "thinking": "synthetic reasoning"}}
+            with self.subTest(content=content), tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+                code, report, payloads = self.run_fake(directory, load_routing_cases()[:1], response_fields=fields)
+                self.assertEqual((code, len(payloads)), (1, 1))
+                row = report["results"][0]
+                self.assertEqual(row["failures"], ["invalid_schema"])
+                self.assertEqual(row["actual_completion"], {
+                    "done": True, "done_reason": "length", "thinking_characters": len("synthetic reasoning")})
+                self.assertFalse(report["recovery_required"])
+                self.assertEqual((row["synthetic_inference_calls"], row["consumed"]["tokens"]), (0, 118))
+                self.assertEqual(report["provider_accounting"][0]["status"], "settled")
+
+    def test_completion_metadata_missing_or_wrong_types_are_unknown_without_leaking_reason(self):
+        case = load_routing_cases()[0]
+        for reason, thinking, expected_count in ((None, None, None), ([], [], None), ({}, True, None),
+                                                 (1, 7, None), ("PRIVATE_COMPLETION_REASON_67", "", 0)):
+            fields = {"done_reason": reason, "message": {"content": json.dumps(raw(case)), "thinking": thinking}}
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+                code, report, payloads = self.run_fake(directory, [case], response_fields=fields)
+                self.assertEqual((code, len(payloads)), (0, 1))
+                self.assertEqual(report["results"][0]["actual_completion"], {
+                    "done": True, "done_reason": None, "thinking_characters": expected_count})
+                self.assertNotIn("PRIVATE_COMPLETION_REASON_67", json.dumps(report))
+
+    def test_reported_completion_cannot_settle_unconfirmed_or_malformed_done(self):
+        for done, expected in ((False, False), (1, None), (None, None)):
+            fields = {"done": done, "done_reason": "length"}
+            with self.subTest(done=done), tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+                code, report, payloads = self.run_fake(directory, load_routing_cases(), response_fields=fields)
+                self.assertEqual((code, len(payloads), len(report["results"])), (2, 1, 1))
+                row = report["results"][0]
+                self.assertEqual(row["actual_completion"], {
+                    "done": expected, "done_reason": "length", "thinking_characters": None})
+                self.assertTrue(report["recovery_required"])
+                self.assertEqual(row["failures"], ["unknown_completion"])
+                self.assertTrue(any(row["reserved"].values()))
+                self.assertTrue(any(entry["status"] == "reserved" for entry in report["provider_accounting"]))
 
     def test_explicit_thinking_uses_advertised_boolean_or_named_value_and_reports_sent_profile(self):
         for option, value in (("on", True), ("off", False), ("low", "low"), ("medium", "medium"), ("high", "high")):
@@ -243,12 +302,19 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
             self.assertTrue(any(row["status"] == "reserved" for row in report["provider_accounting"]))
 
     def test_read_exception_preserves_unverifiable_case_and_accounting_without_retry(self):
+        marker = "PRIVATE_COMPLETION_READBACK_67"
+        fields = {"done_reason": "stop", "message": {
+            "content": json.dumps(raw(load_routing_cases()[0])), "thinking": marker}}
         with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
-            code, report, payloads = self.run_fake(directory, load_routing_cases(), read_failure=True)
+            code, report, payloads = self.run_fake(directory, load_routing_cases(), read_failure=True,
+                                                  response_fields=fields)
             self.assertEqual((code, len(payloads)), (2, 1))
             self.assertTrue(report["recovery_required"])
             self.assertIn("Synthetic read failure", report["exception"])
             self.assertEqual(report["incomplete_case"]["transport_counts"]["actual"], 1)
+            self.assertEqual(report["incomplete_case"]["transport_counts"]["actual_completion"], {
+                "done": True, "done_reason": "stop", "thinking_characters": len(marker)})
+            self.assertNotIn(marker, json.dumps(report))
             self.assertEqual(len(report["provider_accounting"]), 2)
 
     def test_invalid_schema_is_a_measured_failure_without_claiming_unknown_completion(self):
