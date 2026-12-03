@@ -1,5 +1,7 @@
 # Maestro session handoff
 
+Latest validation follow-up: [PR #67](https://github.com/erikmalm/maestro/pull/67), published `727a74c`, adds safe completion metadata to the quality runner only. Its [candidate handoff](https://github.com/erikmalm/maestro/blob/feat/routing-completion-diagnostics/docs/HANDOFF.md) records 1,019 passing backend checks and clear independent review. No new live call, default change or PR merge ran; the 6/10 gate and 39/39 spent allowance below remain current. #67 targets #66, refreshed documentation-only to `7ac4484`.
+
 Checkpoint: 2026-12-03, Europe/Stockholm. The approved full routing evaluation below is new; combined application validation remains the November 30 baseline. Check live GitHub before acting; this is a checkpoint, not a status feed. Follow `AGENTS.md`. This routing-branch handoff is newer than main's handoff, which links here.
 
 ## December 3 full routing evaluation
