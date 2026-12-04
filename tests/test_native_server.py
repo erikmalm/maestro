@@ -1,11 +1,13 @@
 """Exercise native socket ownership and browser security with disposable servers."""
 
 from contextlib import contextmanager
+import asyncio
 from http.cookiejar import CookieJar
 import json
 import os
 from pathlib import Path
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # The production server remains real. A test-only file signal requests graceful
 # shutdown without depending on a Windows console being attached to the runner.
 BOOTSTRAP = r"""
+import asyncio
+import json
 import os
 from pathlib import Path
 import runpy
@@ -40,6 +44,26 @@ async def blocked_async(*args, **kwargs):
 httpx.HTTPTransport.handle_request = blocked
 httpx.AsyncHTTPTransport.handle_async_request = blocked_async
 original_run = uvicorn.Server.run
+original_serve = uvicorn.Server.serve
+
+async def inspected_serve(server, *args, **kwargs):
+    if os.environ.get('MAESTRO_TEST_CAPTURE_LOOP') == '1':
+        details = {'server_loop': type(asyncio.get_running_loop()).__name__}
+        def inspect_default():
+            loop = asyncio.new_event_loop()
+            try:
+                details['default_loop'] = type(loop).__name__
+            finally:
+                loop.close()
+        inspection = threading.Thread(target=inspect_default)
+        inspection.start()
+        inspection.join(timeout=2)
+        if inspection.is_alive():
+            raise RuntimeError('Default loop inspection did not finish.')
+        Path(os.environ['MAESTRO_TEST_LOOP_FILE']).write_text(json.dumps(details))
+    return await original_serve(server, *args, **kwargs)
+
+uvicorn.Server.serve = inspected_serve
 def controlled_run(server, *args, **kwargs):
     def watch():
         while not Path(os.environ['MAESTRO_TEST_STOP_FILE']).exists():
@@ -67,6 +91,7 @@ class NativeServerTests(unittest.TestCase):
             "MAESTRO_OLLAMA_URL": "",
             "MAESTRO_TEST_STOP_FILE": str(directory / "stop"),
             "MAESTRO_TEST_NETWORK_MARKER": str(directory / "outbound-request"),
+            "MAESTRO_TEST_LOOP_FILE": str(directory / "event-loops.json"),
             **overrides,
         }
 
@@ -172,6 +197,22 @@ class NativeServerTests(unittest.TestCase):
                 second_health = self.request(second, second_base + "/health")
                 self.assertNotEqual(first_health["workspace_id"], second_health["workspace_id"])
                 self.assertNotEqual(first_health["launch_id"], second_health["launch_id"])
+
+    @unittest.skipUnless(os.name == "nt", "Windows native transport regression")
+    def test_reset_peers_keep_native_shutdown_and_default_worker_loop_intact(self):
+        with self.running(MAESTRO_TEST_CAPTURE_LOOP="1") as (base, opener, env):
+            port = urlsplit(base).port
+            for _ in range(12):
+                with socket.create_connection(("127.0.0.1", port), timeout=2) as peer:
+                    # Abort with an unread response, as a browser can when it
+                    # abandons a request. Windows SO_LINGER uses two USHORTs.
+                    peer.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("HH", 1, 0))
+                    peer.sendall((f"GET /api/workspace HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").encode())
+                    self.assertTrue(peer.recv(1))
+            self.assertEqual(self.request(opener, base + "/health")["application"], "maestro")
+            loops = json.loads(Path(env["MAESTRO_TEST_LOOP_FILE"]).read_text())
+            self.assertEqual(loops["server_loop"], asyncio.SelectorEventLoop.__name__)
+            self.assertEqual(loops["default_loop"], asyncio.ProactorEventLoop.__name__)
 
     def test_parallel_previews_keep_shared_browser_sessions_and_csrf_isolated(self):
         jar = CookieJar()

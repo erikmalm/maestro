@@ -1,8 +1,23 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-02, Europe/Stockholm. PR #63 readiness refresh; check live GitHub before acting.
+Checkpoint: 2026-12-04, Europe/Stockholm. PR #63 conflict resolution after the user's #62 merge; check live GitHub before acting.
 
 ## Current increment
+
+- Main is `d5327a55c4ca5343cf57798ac29f97ad6fc6a352`: the user merged PR #62's native Windows HTTP Selector loop fix. PR #63 now includes that delivered fix and its native regression without changing either implementation. The merge conflict was confined to this handoff; application, test and frontend files combined cleanly. Independent integration/prose review is clear at tested merge `3e88c0bd152b75c128bef46f285bbf35d99a36d4`; subsequent changes are this validation record only.
+- Combined validation: **919 backend tests pass (174.385s)**, including all nine native checks; **126 browser tests pass (1.5m)** and the fresh production build passes. Browser cleanup released port 8777 and existing previews remain untouched. The test-only direct-Uvicorn browser fixture logged a nonfatal Windows Proactor reset callback; all tests/cleanup passed, and the separately exercised native entry point retains #62's Selector fix. Frontend files are byte-identical to reviewed `7d4bf0f`, so the prior desktop/mobile visual inspection remains applicable.
+- PR #63's accounting code/tests/frontend remain identical to reviewed head `7d4bf0f` and reviewed runtime `f408950`. Copilot review [6184740976](https://github.com/erikmalm/maestro/pull/63#pullrequestreview-6184740976) covers exact head `7d4bf0f` and recommends approval with no open findings or threads. The manual resolution adds no production/test lines or new abstraction, dependency or datastore; its current-main-relative feature remains production **+50/-6**, tests **+178/-2**, docs separate. Logical file bytes remain distinct from unknown resident/staging/cloud allocation; keep #20/#36 open.
+- PR #63 remains unmerged and human merge approval is required. Main Research stays saved-evidence-only. Use the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md) for the separate #59 stack and its hosted/quality gates. Validation uses disposable synthetic data/transports, with no live model/hosted call or personal-data migration.
+
+## Historical readiness (December 2)
+
+### PR #62 refresh
+
+- PR #62 is refreshed by a normal merge onto main `218b304`; reviewed runtime `90da6c1b1362abdabd863f5ab7d471ffc5985e5a` preserves the existing native Windows HTTP Selector loop fix. Independent correctness/simplicity review is clear: worker loop policy, security checks and shutdown assertions remain unchanged. No new abstraction, dependency or datastore.
+- All **910 backend tests pass (190.091s)** with the pinned project environment, including all nine native lifecycle/security checks and the forced-reset/default-worker-loop regression. The earlier 60-case/240-reset stress result remains the historical baseline. The refresh adds no production/test lines; the PR's main-relative change is production **+3/-0**, tests **+41/-0**, with documentation counted separately.
+- Zero model/hosted calls; tests use owned disposable synthetic servers. Existing personal data/services are preserved. No PR merge or default rollout occurred. New Copilot requests remain waived for exhausted review budget; human merge approval remains required.
+
+### PR #63 refresh
 
 - **PR #63 / partial #20**, reviewed runtime `f4089506eccd48a9c0cb957f298aceebcefb1ea3`, is refreshed onto main `218b304` (including merged PR #65). Its metadata-only private-index logical file sizes and truthful unknown allocation/cloud labels are unchanged. Independent correctness/simplicity review is clear; this refresh adds no production code, tests, abstraction, dependency or datastore.
 - Refreshed validation: **918 backend tests pass (159.707s)**, **126 browser tests pass (1.6m)** and the production build passes. All 50 focused accounting/status/store checks pass. The first full run had only the known #56 Windows Proactor shutdown failure (918 tests, 192.801s); all eight native checks then passed independently (13.213s) before the complete passing rerun. No shutdown guard or timeout changed. The unchanged frontend retains its earlier desktop/mobile visual-inspection baseline.
