@@ -35,6 +35,9 @@ def main():
                 json.dump({"port": port, "launch_id": launch_id}, stream)
             server = uvicorn.Server(uvicorn.Config(
                 "backend.app:app", host="127.0.0.1", port=port, access_log=False,
+                # A reset peer can strand Python's Windows Proactor transport
+                # before server detachment. Keep the choice local to HTTP.
+                loop="asyncio:SelectorEventLoop" if os.name == "nt" else "auto",
             ))
             server.run(sockets=[listener])
             if not server.started:
