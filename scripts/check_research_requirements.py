@@ -39,7 +39,7 @@ def require(condition, message):
         raise AssertionError(message)
 
 
-def allowed_request(request, target, model, schema, counts):
+def allowed_request(request, target, model, schema, counts, *, thinking=None):
     """Fail closed before any real transport, including an accidental second chat."""
     require((request.url.scheme, request.url.host, request.url.port or 80) == (
         target.scheme, target.hostname, target.port or 80), "Unexpected network destination")
@@ -57,6 +57,10 @@ def allowed_request(request, target, model, schema, counts):
             require(body.get("format") == schema and body.get("stream") is False and not body.get("tools"),
                     "Unexpected inference schema or tools")
             require(CANARY not in request.content.decode("utf-8"), "Private history entered route inference")
+            if thinking is not None:
+                require(type(body.get("think")) is type(thinking) and body["think"] == thinking,
+                        "Unexpected thinking request profile")
+            counts["sent_thinking"] = {"present": "think" in body, "value": body.get("think")}
             counts["actual"] += 1  # Count attempts before dispatch, including unknown completion.
         else:
             require(set(body) == {"model"}, "Unexpected metadata payload")
@@ -68,10 +72,13 @@ def main():
     parser.add_argument("--base-url", default="http://127.0.0.1:11434")
     parser.add_argument("--context-tokens", type=int, help="Default: 32768 for routing, 16384 for requirements")
     parser.add_argument("--output-tokens", type=int, default=1024)
+    parser.add_argument("--thinking", choices=("on", "off", "low", "medium", "high"),
+                        help="Trial-only request profile; must be advertised by /api/show. Default: production behavior")
     parser.add_argument("--routing", action="store_true", help="Measure ten routing cases; direct replies are synthetic")
     parser.add_argument("--case", action="append", dest="case_ids", help="Run only this fixture ID; repeatable")
     parser.add_argument("--report", type=Path, help="Save accepted synthetic assessments and measured results")
     args = parser.parse_args()
+    thinking = {"on": True, "off": False}.get(args.thinking, args.thinking)
     if args.context_tokens is None:
         args.context_tokens = 32768 if args.routing else 16384
     endpoint = validate_ollama_url(args.base_url)
@@ -97,7 +104,7 @@ def main():
 
     def allowed(request):
         try:
-            allowed_request(request, target, args.model, schema, counts)
+            allowed_request(request, target, args.model, schema, counts, thinking=thinking)
         except Exception as error:
             if counts is not None:
                 counts["restriction_errors"].append(str(error))
@@ -117,6 +124,8 @@ def main():
             counts["synthetic"] += 1
             return {"done": True, "message": {"content": json.dumps({"reply": "Synthetic continuation; routing-only measurement."})},
                     "prompt_eval_count": 0, "eval_count": 0}
+        if path == "/api/chat" and thinking is not None:
+            payload = {**payload, "think": thinking}
         started = time.monotonic()
         try:
             result = original_network(config, path, payload, deadline)
@@ -127,6 +136,13 @@ def main():
             counts["actual_tokens"] = {key: result.get(key) for key in ("prompt_eval_count", "eval_count")}
             message = result.get("message")
             counts["raw_reply"] = message.get("content") if isinstance(message, dict) else None
+            reason = result.get("done_reason")
+            thought = message.get("thinking") if isinstance(message, dict) else None
+            counts["actual_completion"] = {
+                "done": result.get("done") if type(result.get("done")) is bool else None,
+                "done_reason": reason if type(reason) is str and reason in ("stop", "length") else None,
+                "thinking_characters": len(thought) if isinstance(thought, str) else None,
+            }
         return result
 
     def forbidden(operation):
@@ -174,11 +190,24 @@ def main():
                 status = service.test()
                 if args.model not in status["models"]:
                     parser.error("The requested model is not installed locally; no inference was attempted.")
+                if thinking is not None:
+                    # Check support before creating a run/stage, through the same
+                    # credential-free loopback guard as actual stage metadata.
+                    metadata = provider_module.background_network(status["config"], "/api/show",
+                                                                  {"model": args.model}, time.monotonic() + 5)
+                    controls = metadata.get("thinking")
+                    values = controls.get("values") if isinstance(controls, dict) else None
+                    report["advertised_thinking_values"] = values
+                    if (not isinstance(values, list) or not values
+                            or any(type(value) not in (bool, str) or value == "" for value in values)
+                            or not any(type(value) is type(thinking) and value == thinking for value in values)):
+                        report["setup_error"] = "Requested thinking profile is not supported by the model's metadata."
                 with backend.workspace_transaction() as workspace:
                     workspace.setdefault("work_config", {}).update(memory_recall_count=0, memory_recall_characters=0)
-                for case in cases:
+                for case in ([] if "setup_error" in report else cases):
                     counts = {"actual": 0, "synthetic": 0, "actual_seconds": None,
-                              "actual_tokens": None, "raw_reply": None, "restriction_errors": []}
+                              "actual_tokens": None, "raw_reply": None, "actual_completion": None,
+                              "sent_thinking": None, "restriction_errors": []}
                     started = time.monotonic()
                     body = {
                         "submission_id": uuid.uuid4().hex, "request": case["request"], "query": "",
@@ -203,7 +232,8 @@ def main():
                     result = {"case": case["id"], "state": run["state"],
                               "seconds": round(time.monotonic() - started, 2),
                               "consumed": run["budget"]["consumed"], "reserved": run["budget"]["reserved"], "passed": False,
-                              "assessment": run.get("assessment")}
+                              "assessment": run.get("assessment"), "sent_thinking": counts["sent_thinking"],
+                              "actual_completion": counts["actual_completion"]}
                     if args.routing:
                         failures = routing_failures(case, run)
                         if (run.get("chat_route") or {}).get("decision") is None:
@@ -262,7 +292,7 @@ def main():
                     recovery_required = True
                     report["accounting_unavailable"] = type(error).__name__
             report.update({"model": args.model, "context_tokens": args.context_tokens,
-              "output_tokens": args.output_tokens, "results": results,
+              "output_tokens": args.output_tokens, "requested_thinking": args.thinking, "results": results,
               "passed": len(results) == len(cases) and all(result["passed"] for result in results),
               "measurement": "routing_only" if args.routing else "requirements",
               "fixture_reference_date": reference_date, "workspace": str(data),
