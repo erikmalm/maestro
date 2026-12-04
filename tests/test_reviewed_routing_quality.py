@@ -325,6 +325,58 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
             self.assertIn("invalid_schema", report["results"][0]["failures"])
             self.assertEqual(json.loads(report["results"][0]["raw_reply"]), {"route": "invalid", "assessment": None})
 
+    def test_settled_constraint_violation_stops_before_the_next_case(self):
+        cases = [case for case in load_routing_cases() if case["id"] in ("historical_finance", "historical_sport")]
+        value = raw(cases[0])
+        value["assessment"]["constraints"] = []
+        with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+            code, report, payloads = self.run_fake(directory, cases, response_fields={
+                "message": {"content": json.dumps(value)}})
+            self.assertEqual((code, len(payloads), len(report["results"])), (1, 1, 1))
+            self.assertEqual(report["results"][0]["failures"], ["restriction_error"])
+            self.assertFalse(report["recovery_required"])
+            self.assertFalse(any(report["results"][0]["reserved"].values()))
+            self.assertEqual(len(report["provider_accounting"]), 1)
+            self.assertEqual(report["provider_accounting"][0]["status"], "settled")
+            database = Path(report["workspace"]) / "private" / "workspace.sqlite3"
+            with closing(sqlite3.connect(database)) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM research_runs").fetchone()[0], 1)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM research_stages").fetchone()[0], 1)
+
+    def test_known_quality_failures_can_still_measure_the_next_case(self):
+        cases = [case for case in load_routing_cases() if case["id"] in ("historical_finance", "historical_sport")]
+        value = raw(cases[0])
+        value["assessment"]["items"][0]["period"] = None
+        for invalid, expected in ((True, "invalid_schema"), (False, "assessment_error")):
+            fields = None if invalid else {"message": {"content": json.dumps(value)}}
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
+                code, report, payloads = self.run_fake(directory, cases, invalid=invalid, response_fields=fields)
+                self.assertEqual((code, len(payloads), len(report["results"])), (1, 2, 2))
+                self.assertIn(expected, report["results"][0]["failures"])
+                self.assertFalse(report["recovery_required"])
+                self.assertTrue(all(not row["restriction_errors"] and not any(row["reserved"].values())
+                                    for row in report["results"]))
+
+    def test_guard_rejection_keeps_uncertainty_holds_and_recovery_precedence(self):
+        original = runner.allowed_request
+        rejected = False
+
+        def guarded(request, *args, **kwargs):
+            nonlocal rejected
+            if request.url.path == "/api/chat" and not rejected:
+                rejected = True
+                raise AssertionError("Synthetic transport guard rejection")
+            return original(request, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory, \
+                patch.object(runner, "allowed_request", new=guarded):
+            code, report, payloads = self.run_fake(directory, load_routing_cases()[:2])
+            self.assertEqual((code, len(payloads), len(report["results"])), (2, 0, 1))
+            self.assertIn("restriction_error", report["results"][0]["failures"])
+            self.assertTrue(report["recovery_required"])
+            self.assertTrue(any(report["results"][0]["reserved"].values()))
+            self.assertTrue(any(entry["status"] == "reserved" for entry in report["provider_accounting"]))
+
     def test_original_requirements_mode_still_grades_one_owned_call(self):
         with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory:
             code, report, payloads = self.run_fake(directory, load_cases()[:1], routing=False)

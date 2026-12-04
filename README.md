@@ -179,6 +179,8 @@ For an explicitly bounded reasoning-profile comparison, add `--thinking on`, `of
 
 Returned real responses also record `actual_completion`: the reported Boolean `done`, an allowlisted `done_reason` (`stop` or `length`), and the Unicode character count of a separate `message.thinking` string. Missing or malformed values are `null`; an empty thinking string counts as zero. When no real response returns, the whole object is `null`. The `message.thinking` text is never exported. These [completion fields](https://docs.ollama.com/api/chat) are observations, not a causal diagnosis or acceptance/recovery authority; character counts are not token counts. Synthetic direct replies do not overwrite them. Existing grades, usage settlement and uncertainty holds remain authoritative, and earlier reports are unchanged.
 
+Recorded guard violations and routing `restriction_error` results stop the remaining cases, even when actual usage is already settled. A known, settled restriction failure exits 1 with `recovery_required=false`; uncertain accounting keeps its holds and exits 2. Ordinary known schema or assessment failures can still measure subsequent cases when no restriction or uncertainty is recorded. Inspect the retained receipt before any separately authorized continuation; no automatic retry follows either stop.
+
 Saved-evidence review has a separate opt-in local check using public synthetic saved sources, including historical/current dates, conflicting figures, support beyond character 1,200 and two-item partial coverage with an explicit missing metric:
 
 ```powershell
