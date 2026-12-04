@@ -1,14 +1,25 @@
 # Maestro session handoff
 
-Checkpoint: 2026-11-30, Europe/Stockholm. Check live GitHub before acting; this is a checkpoint, not a status feed. Follow `AGENTS.md`.
+Checkpoint: 2026-12-04, Europe/Stockholm. PR #59 refresh after the user merged #62/#63; check live GitHub before acting and follow `AGENTS.md`.
+
+## Current increment
+
+- Outcome: integrate delivered main `ffe861302b5b75d234ccc72f21c87b8d534391be` into PR #59 without changing acquisition behavior, shared limits, privacy fences or rollout defaults. The only merge conflict is this handoff; application, test and frontend changes combine cleanly. Independent correctness/simplicity integration review is clear at tested merge `3541321699a8b9c18b282e7636f293433417703c`; subsequent changes record validation only. Manual resolution adds no production/test lines, abstraction, dependency or datastore.
+- Combined candidate validation: **946 backend tests pass (177.527s)**, including the delivered native/accounting regressions; **128 browser tests pass (1.5m)** and the fresh production build passes. All workspaces/transports are disposable and synthetic, with zero live model/hosted calls. Acquisition and accounting UI source is unchanged from the respective prior desktop/mobile visual baselines. Existing previews/personal data remain untouched. Current-main-relative feature remains production **+471/-78**, tests **+711/-0**; docs separate.
+- The user merged #62's native Windows Selector-loop fix and #63's logical private-index accounting. Main's file tree matches tested/reviewed #63 head `8ca45b6`: **919 backend tests, 126 browser tests and production build pass**. These are the delivered-main baseline, not a claim about this refreshed candidate. Keep #20/#36 open: physical resident/staging allocation and cloud quota remain unknown.
+- **PR #59 remains unmerged and gated by live capture plus exact saved reuse.** The last authorized hosted request returned HTTP 402 before capture; its allowance is spent. The user has not confirmed restored account access. No provider call, retry, preload, recovery, deployment or default change is authorized by this refresh. Prepare/re-pin and independently review any future bounded check before requesting applicable authorization.
+- Separate routing evidence remains **6/10**, with **41/41 approved local attempts spent**. The December 4 output-budget manifest and all six copied files/three roots/416,359 bytes were independently reverified; source and copied hashes match, databases have settled accounting and zero holds, and originals remain unchanged. Exact receipts and the #59 -> #60 -> #64 -> #61 -> #66 -> #67 -> #68 dependency chain are in the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md).
 
 ## Delivered on main
 
-- Main is `218b304`: PR #57 bounded capture/storage, PR #58 Evidence search and the user-merged PR #65 bare-recency historical-period guard. The guard's file tree matches reviewed `cfbd176`; 909 backend tests/build and independent review pass. Public Research remains saved-evidence-only. This branch integrates main without changing acquisition behavior; its refreshed verification is recorded separately below.
-- Accepted supplied source text is bounded at 256 KiB. Keep #36 open for remaining acceptance and #20 separate. Legacy chat retains its excerpt clipping.
+- Main is `ffe861302b5b75d234ccc72f21c87b8d534391be`: #62/#63 are delivered alongside bounded capture/storage, searchable Evidence and the bare-recency historical-period guard. Public Research remains saved-evidence-only. This branch's explicit acquisition remains default-off.
+- Accepted supplied source text is bounded at 256 KiB. Logical archive/private-index file sizes are distinguished from unmeasured allocation/cloud storage. Keep #36/#20 open for remaining acceptance; legacy chat retains its excerpt clipping.
+
+## Historical candidate baselines (November 30)
+
 - November 30 refresh: runtime `33ba589` integrates main `218b304` and passes **936 backend tests (180.865s)**. The subsequent fixture-only `428c4c9` scopes the numeric credential to the real diagnostic screen, preserving production fences and requiring one generic failure event; seven HTTP checks and five independent repetitions pass. New production **+0/-0**, fixture **+14/-4**, docs separate. The routing handoff records the refreshed combined stack validation.
 
-## Candidates
+### Earlier candidates
 
 - **PR #59 / #29**, runtime `9a5416f`: explicit default-off acquisition, durable capture, reassessment, writing and review. Safe numeric HTTP failures now survive into existing Research activity without provider error bodies; authentication, cooldown, shared quota and no-retry behavior remain unchanged. Independent correctness/simplicity reviews are clear; **932 backend tests (183.690s)**, 96 focused checks and 24 independent checks pass on the identical reviewed tree. Production follow-up **+43/-11**, tests **+143/-0**; no frontend/schema/dependency/datastore change. The unchanged frontend retains its 127-browser/build baseline. Acquisition plus exact saved reuse remains blocked by the live provider result below.
 
@@ -25,8 +36,8 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 ## Next steps
 
 1. Resolve hosted access after HTTP 402; with a new bounded authorization, demonstrate one acquisition plus repeat reuse of the exact saved pins. Obtain user merge approval only when ready.
-2. Finish #60 validation/review and bounded local triage trial. Merge #59 first, retarget #60 to main and retain user merge approval.
-3. Continue #38 routing, then #31 obsolete program-code retirement. #38's issue records the prepared scope and eight frozen routing cases. Combine route and requirements in one memory-free assessment under the same owner/budget; default cutover follows measured results and human guidance.
+2. After #59 meets its gates and the user approves its merge, retarget/refresh #60 to main; follow with #64 and #61. Preserve the recorded correction results and calculation-category limitation. Refresh the dependent stack bottom-up; every merge still needs human approval.
+3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
 ## Working bounds
 
@@ -40,4 +51,4 @@ Argus at `C:\GitHub\argus` was inspected read-only. It owns market/financial/por
 | `C:\GitHub\maestro-targeted-research-acquisition` | PR #59 |
 | `C:\GitHub\maestro-review-triage` | PR #60 |
 
-Other worktrees remain preserved; use `git worktree list` to locate them. Use the pinned `.venv` for backend checks. Browser suites share port 8777: coordinate runs and never stop another user's preview. The intermittent native shutdown issue is tracked in #56.
+Other worktrees remain preserved; use `git worktree list` to locate them. Use the pinned `.venv` for backend checks. Browser suites share port 8777: coordinate runs and never stop another user's preview. The native shutdown fix is delivered by #62; preserve its lifecycle/security regression checks.
