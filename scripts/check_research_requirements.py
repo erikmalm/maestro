@@ -272,6 +272,9 @@ def main():
                             or any(entry["status"] in ("reserved", "uncertain") for entry in service.read_state()["ledger"])):
                         recovery_required = True
                         break
+                    # Restriction violations stop later cases even when usage is settled.
+                    if counts["restriction_errors"] or "restriction_error" in result.get("failures", []):
+                        break
         except Exception as error:
             # A read/setup failure cannot prove settlement. Preserve raw local
             # accounting and stop; never submit another case or retry inference.

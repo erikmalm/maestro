@@ -821,6 +821,12 @@ class Provider:
                     research_packet = research_store.authorize_stage(research, current_workspace, state, db, reserved=True)
                     if state["config"] != connection_config or current_workspace["limits"] != workspace["limits"]:
                         raise ProviderFailure("Research settings changed before inference.", False)
+                    if direct and memories:
+                        from backend.memory import MemoryStore, revision
+                        for memory in memories:
+                            row = db.execute("SELECT * FROM private_memories WHERE id=?", (memory["id"],)).fetchone()
+                            if row is None or revision(MemoryStore.record(row)) != revision(memory):
+                                raise ProviderFailure("Recalled memory changed before inference.", False)
                     research_secrets = screen_research_content(research_packet, context["instructions"], history,
                                                               state, secrets=research_secrets)
                     instructions = research_instructions(research_packet, context["instructions"])

@@ -439,12 +439,24 @@ class ResearchStore:
         if not self._chat_exists(db, run["chat_id"]):
             raise ValueError("The originating conversation is unavailable.")
         usage = self._chat_usage(db, run["id"])
-        commit_chat_exchange(workspace, db, run["chat_id"], run["request"], reply,
-            model=usage["model"], cost=0, input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
-            at=self.stamp(), eligible=direct,
-            database=self.database, timezone=self.timezone, routing="reviewed", memory_ids=memory_ids,
-            research_run_id=run["id"], usage_status=usage["usage_status"])
-        db.execute("UPDATE workspace SET value=? WHERE id=1", (json.dumps(workspace),))
+        # Reflection/title work must roll back too when the resulting exchange
+        # cannot fit the same workspace bound used by saved-answer validation.
+        db.execute("SAVEPOINT reviewed_chat_publication")
+        try:
+            commit_chat_exchange(workspace, db, run["chat_id"], run["request"], reply,
+                model=usage["model"], cost=0, input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
+                at=self.stamp(), eligible=direct,
+                database=self.database, timezone=self.timezone, routing="reviewed", memory_ids=memory_ids,
+                research_run_id=run["id"], usage_status=usage["usage_status"])
+            encoded_workspace = json.dumps(workspace)
+            if len(encoded_workspace.encode("utf-8")) > MAX_PROVIDER_STATE_BYTES:
+                raise ValueError("The conversation exceeds the research workspace allowance.")
+            db.execute("UPDATE workspace SET value=? WHERE id=1", (encoded_workspace,))
+        except Exception:
+            db.execute("ROLLBACK TO SAVEPOINT reviewed_chat_publication")
+            raise
+        finally:
+            db.execute("RELEASE SAVEPOINT reviewed_chat_publication")
         run["chat_route"]["published"] = True
         run["chat_route"]["memory_ids"] = list(memory_ids)
         run["permissions"]["memory_derived"] |= bool(memory_ids)
