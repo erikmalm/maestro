@@ -136,6 +136,13 @@ def main():
             counts["actual_tokens"] = {key: result.get(key) for key in ("prompt_eval_count", "eval_count")}
             message = result.get("message")
             counts["raw_reply"] = message.get("content") if isinstance(message, dict) else None
+            reason = result.get("done_reason")
+            thought = message.get("thinking") if isinstance(message, dict) else None
+            counts["actual_completion"] = {
+                "done": result.get("done") if type(result.get("done")) is bool else None,
+                "done_reason": reason if type(reason) is str and reason in ("stop", "length") else None,
+                "thinking_characters": len(thought) if isinstance(thought, str) else None,
+            }
         return result
 
     def forbidden(operation):
@@ -199,7 +206,8 @@ def main():
                     workspace.setdefault("work_config", {}).update(memory_recall_count=0, memory_recall_characters=0)
                 for case in ([] if "setup_error" in report else cases):
                     counts = {"actual": 0, "synthetic": 0, "actual_seconds": None,
-                              "actual_tokens": None, "raw_reply": None, "sent_thinking": None, "restriction_errors": []}
+                              "actual_tokens": None, "raw_reply": None, "actual_completion": None,
+                              "sent_thinking": None, "restriction_errors": []}
                     started = time.monotonic()
                     body = {
                         "submission_id": uuid.uuid4().hex, "request": case["request"], "query": "",
@@ -224,7 +232,8 @@ def main():
                     result = {"case": case["id"], "state": run["state"],
                               "seconds": round(time.monotonic() - started, 2),
                               "consumed": run["budget"]["consumed"], "reserved": run["budget"]["reserved"], "passed": False,
-                              "assessment": run.get("assessment"), "sent_thinking": counts["sent_thinking"]}
+                              "assessment": run.get("assessment"), "sent_thinking": counts["sent_thinking"],
+                              "actual_completion": counts["actual_completion"]}
                     if args.routing:
                         failures = routing_failures(case, run)
                         if (run.get("chat_route") or {}).get("decision") is None:
