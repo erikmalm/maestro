@@ -23,6 +23,7 @@ const initial = {
   config_error: null,
   indexed_count: 0,
   archive_bytes: 0,
+  private_index_file_bytes: 0,
   archive_items: 0,
   missing_count: 0,
   corrupt_count: 0,
@@ -125,7 +126,7 @@ test("archive paths and zero counts connect Evidence to settings; keyboard toggl
   ).toHaveCount(0);
   await expect(
     card.getByText("Recorded logical archive bytes", { exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await expect(
     page.getByText("No saved sources yet.", { exact: true }),
   ).toBeVisible();
@@ -161,6 +162,7 @@ test("archive paths and zero counts connect Evidence to settings; keyboard toggl
   ).not.toHaveText("Not recorded");
   for (const label of [
     "Recorded logical archive bytes",
+    "Private index file bytes (logical)",
     "Archive items",
     "Indexed sources",
     "Missing records",
@@ -215,6 +217,40 @@ test("archive paths and zero counts connect Evidence to settings; keyboard toggl
     ),
   ).toBe(true);
   expect(requests.reads).toBeGreaterThanOrEqual(2);
+});
+
+test("storage labels separate logical file sizes from unmeasured allocation and unknown cloud quota", async ({
+  page,
+}) => {
+  let server: Archive = {
+    ...structuredClone(initial),
+    archive_bytes: 12345,
+    private_index_file_bytes: 6789,
+  };
+  const requests = await archiveFixture(page, () => ({ body: server }));
+  await page.getByRole("button", { name: "Evidence", exact: true }).click();
+  const card = archiveCard(page);
+  const value = (label: string) =>
+    card
+      .locator("dl > div")
+      .filter({ has: page.getByText(label, { exact: true }) })
+      .locator("dd");
+  await expect(value("Recorded logical archive bytes")).toHaveText("12,345");
+  await expect(value("Private index file bytes (logical)")).toHaveText("6,789");
+  await expect(value("Local archive allocation")).toHaveText("Not measured");
+  await expect(value("Staging allocation")).toHaveText("Not measured");
+  await expect(value("Cloud quota")).toHaveText("Unknown");
+  await expect(
+    card.getByText(/Cloud quota and upload completion are unknown/),
+  ).toBeVisible();
+  await card.getByRole("button", { name: "Open archive settings" }).click();
+  await expect(value("Private index file bytes (logical)")).toHaveText("6,789");
+  server = { ...server, private_index_file_bytes: null };
+  await focusReturn(page);
+  await expect(value("Private index file bytes (logical)")).toHaveText(
+    "Unknown",
+  );
+  expect(requests.writes).toEqual([]);
 });
 
 test("archive failures recover on focus, while invalid startup paths prevent enabling", async ({
