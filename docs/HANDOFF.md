@@ -1,8 +1,8 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-04, Europe/Stockholm. The approved output-budget diagnostic below is new; combined application validation remains the November 30 baseline. Check live GitHub before acting; follow `AGENTS.md`. Main links to this routing handoff.
+Checkpoint: 2026-12-04, Europe/Stockholm. The restriction-stop code follow-up and approved output-budget diagnostic below are current; combined application validation remains the November 30 baseline. Check live GitHub before acting; follow `AGENTS.md`. Main links to this routing handoff.
 
-Latest code follow-up: [PR #67](https://github.com/erikmalm/maestro/pull/67), published `727a74c`, adds safe completion metadata to the quality runner only. Its [candidate handoff](https://github.com/erikmalm/maestro/blob/feat/routing-completion-diagnostics/docs/HANDOFF.md) records 1,019 passing backend checks and clear independent review. #67 targets #66, refreshed documentation-only to `7ac4484`. The separate live diagnostic below leaves the full routing gate at 6/10 and raises approved phase usage to 41/41; production defaults and PR merges remain unchanged.
+Latest code follow-up: [PR #68](https://github.com/erikmalm/maestro/pull/68), published `219e440`, stops the quality runner before another fixture after a recorded restriction violation. Its [candidate handoff](https://github.com/erikmalm/maestro/blob/fix/quality-restriction-stop/docs/HANDOFF.md) records 1,022 passing backend checks and clear independent review. #68 targets #67 (`727a74c`, safe completion metadata), which targets #66 (`7ac4484`). The fix used zero live model/hosted calls; the separate diagnostic below leaves the full routing gate at 6/10 and approved phase usage at 41/41. Production defaults and PR merges remain unchanged.
 
 ## December 4 output-budget diagnostic
 
