@@ -1,8 +1,14 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-04, Europe/Stockholm. The restriction-stop code follow-up and approved output-budget diagnostic below are current; combined application validation remains the November 30 baseline. Check live GitHub before acting; follow `AGENTS.md`. Main links to this routing handoff.
+Checkpoint: 2026-12-04, Europe/Stockholm. The user merged #62/#63; the acquisition refresh below is current. The routing runtime retains its November 30 combined application-validation baseline and the later measured quality results below. Check live GitHub before acting; follow `AGENTS.md`. Main links to this routing handoff.
 
-Latest code follow-up: [PR #68](https://github.com/erikmalm/maestro/pull/68), published `219e440`, stops the quality runner before another fixture after a recorded restriction violation. Its [candidate handoff](https://github.com/erikmalm/maestro/blob/fix/quality-restriction-stop/docs/HANDOFF.md) records 1,022 passing backend checks and clear independent review. #68 targets #67 (`727a74c`, safe completion metadata), which targets #66 (`7ac4484`). The fix used zero live model/hosted calls; the separate diagnostic below leaves the full routing gate at 6/10 and approved phase usage at 41/41. Production defaults and PR merges remain unchanged.
+Latest code follow-up: [PR #68](https://github.com/erikmalm/maestro/pull/68), published `219e440`, stops the quality runner before another fixture after a recorded restriction violation. Its [candidate handoff](https://github.com/erikmalm/maestro/blob/fix/quality-restriction-stop/docs/HANDOFF.md) records 1,022 passing backend checks and clear independent review. #68 targets #67 (`727a74c`, safe completion metadata), which targets #66 (`7ac4484`). The fix used zero live model/hosted calls; the separate diagnostic below leaves the full routing gate at 6/10 and approved phase usage at 41/41. Production defaults remain unchanged; delivered #62/#63 are recorded below.
+
+## December 4 delivery and next gate
+
+- The user merged **#62** and **#63**. Main is `ffe861302b5b75d234ccc72f21c87b8d534391be`, with the exact tested/reviewed #63 `8ca45b6` file tree: **919 backend tests, 126 browser tests and production build pass**. Local main is clean and fast-forwarded. Keep #20/#36 open for remaining physical allocation/cloud acceptance; public Research stays saved-evidence-only.
+- **#59 is next in dependency order.** Its refresh onto delivered main is published at `154b7a8d1afaa56ed509bde0d627fc9f1520cda6`, with the exact reviewed/tested local `3541321` runtime plus validation documentation; only the handoff conflicted. Acquisition source/tests and Research UI remain unchanged; native/accounting match delivered main and the API type merge retains both changes. Independent integration/final prose review is clear; **946 backend tests (177.527s), 128 browser tests (1.5m) and the fresh build pass**. The resolution adds no feature production/test lines; its current-main-relative feature remains production **+471/-78**, tests **+711/-0**, docs separate. GitHub reports #59 mergeable/clean; successful live capture/reuse remains a separate merge gate. Use its [candidate handoff](https://github.com/erikmalm/maestro/blob/feat/targeted-research-acquisition/docs/HANDOFF.md) for the current refresh rather than the older candidate paragraphs below.
+- **Do not merge #59 yet:** successful hosted capture and exact saved reuse remain required. The user does not know whether hosted access behind HTTP 402 is restored; Ollama account/key checks were provided. The hosted allowance is spent; no new provider call is authorized. Current local phase usage remains **41/41**, routing stays **6/10**, and the latest manifest/six files/three roots/416,359 bytes and settled accounting were independently reverified unchanged. Refresh dependent branches bottom-up after #59's gates and human merge approval; no default cutover is included.
 
 ## December 4 output-budget diagnostic
 
@@ -36,7 +42,7 @@ Latest code follow-up: [PR #68](https://github.com/erikmalm/maestro/pull/68), pu
 
 ## Delivered on main
 
-- Main is `218b304`: PR #57 bounded capture/storage, PR #58 Evidence search and the user-merged PR #65 bare-recency historical-period guard. Its file tree matches reviewed `cfbd176`; 909 backend tests/build and independent review pass. Public Research remains saved-evidence-only.
+- Main is `ffe861302b5b75d234ccc72f21c87b8d534391be`: PR #57 bounded capture/storage, PR #58 Evidence search, PR #65 recency guard, PR #62 native shutdown fix and PR #63 logical private-index accounting are delivered. The latest delivered tree/validation is recorded in the December 4 section above. Public Research remains saved-evidence-only.
 - Accepted supplied source text is bounded at 256 KiB. Keep #36 open for remaining acceptance and #20 separate. Legacy chat retains its excerpt clipping.
 
 ## Candidates
