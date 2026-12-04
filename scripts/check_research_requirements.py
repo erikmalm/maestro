@@ -272,8 +272,10 @@ def main():
                             or any(entry["status"] in ("reserved", "uncertain") for entry in service.read_state()["ledger"])):
                         recovery_required = True
                         break
-                    # Restriction violations stop later cases even when usage is settled.
-                    if counts["restriction_errors"] or "restriction_error" in result.get("failures", []):
+                    # Grading can fail before checking annotated restrictions.
+                    # Stop rather than continue from an unverified restricted assessment.
+                    if (counts["restriction_errors"] or "restriction_error" in result.get("failures", [])
+                            or case.get("constraints") and "assessment_error" in result.get("failures", [])):
                         break
         except Exception as error:
             # A read/setup failure cannot prove settlement. Preserve raw local

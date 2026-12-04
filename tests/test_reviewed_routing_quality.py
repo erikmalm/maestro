@@ -348,17 +348,49 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM research_runs").fetchone()[0], 1)
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM research_stages").fetchone()[0], 1)
 
-    def test_known_quality_failures_can_still_measure_the_next_case(self):
+    def test_restricted_assessment_error_stops_before_unchecked_constraints_can_be_hidden(self):
         cases = [case for case in load_routing_cases() if case["id"] in ("historical_finance", "historical_sport")]
         original = raw
 
-        def missing_period(case):
-            value = original(case)
-            if case["id"] == cases[0]["id"]:
-                value["assessment"]["items"][0]["period"] = None
-            return value
+        for missing_constraints in (True, False):
+            def invalid_assessment(case):
+                value = original(case)
+                if case["id"] == cases[0]["id"]:
+                    value["assessment"]["items"][0]["period"] = None
+                    if missing_constraints:
+                        value["assessment"]["constraints"] = []
+                return value
 
-        for invalid, expected in ((True, "invalid_schema"), (False, "assessment_error")):
+            with self.subTest(missing_constraints=missing_constraints), \
+                    tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory, \
+                    patch(__name__ + ".raw", new=invalid_assessment):
+                code, report, payloads = self.run_fake(directory, cases)
+                self.assertEqual((code, len(payloads), len(report["results"])), (1, 1, 1))
+                # The frozen grader reports the earlier assessment error; the
+                # runner cannot conclude that the annotated restrictions passed.
+                self.assertEqual(report["results"][0]["failures"], ["assessment_error"])
+                self.assertFalse(report["passed"])
+                self.assertFalse(report["recovery_required"])
+                self.assertFalse(any(report["results"][0]["reserved"].values()))
+                self.assertEqual(report["results"][0]["restriction_errors"], [])
+                self.assertTrue(all(entry["status"] == "settled" for entry in report["provider_accounting"]))
+                with closing(sqlite3.connect(Path(report["workspace"]) / "private" / "workspace.sqlite3")) as db:
+                    self.assertEqual(db.execute("SELECT COUNT(*) FROM research_runs").fetchone()[0], 1)
+                    self.assertEqual(db.execute("SELECT COUNT(*) FROM research_stages").fetchone()[0], 1)
+
+    def test_known_quality_failures_can_still_measure_the_next_case(self):
+        original = raw
+        for invalid, expected, identities in (
+                (True, "invalid_schema", ("historical_finance", "historical_sport")),
+                (False, "assessment_error", ("stale_weather", "memory_derived_current_question"))):
+            cases = [case for case in load_routing_cases() if case["id"] in identities]
+
+            def missing_period(case):
+                value = original(case)
+                if case["id"] == cases[0]["id"]:
+                    value["assessment"]["items"][0]["period"] = None
+                return value
+
             with self.subTest(invalid=invalid), tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory, \
                     patch(__name__ + ".raw", new=missing_period):
                 code, report, payloads = self.run_fake(directory, cases, invalid=invalid)
