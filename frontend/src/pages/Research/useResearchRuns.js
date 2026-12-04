@@ -3,19 +3,23 @@ import * as api from "../../api";
 
 const PENDING_KEY = "maestro.research.pending";
 const PENDING_RESOLVED = "maestro:research-pending-resolved";
+let pendingInMemory;
 const opaqueId = (value) => (/^[a-f0-9]{32}$/.test(value || "") ? value : null);
 const initialSelection = () =>
   opaqueId(new URLSearchParams(window.location.search).get("research_run"));
 function pendingIdentity(value) {
+  if (value !== undefined) pendingInMemory = opaqueId(value);
   try {
-    if (value === undefined)
-      return opaqueId(sessionStorage.getItem(PENDING_KEY));
-    if (value) sessionStorage.setItem(PENDING_KEY, value);
+    if (value === undefined) {
+      if (pendingInMemory === undefined)
+        pendingInMemory = opaqueId(sessionStorage.getItem(PENDING_KEY));
+    } else if (pendingInMemory)
+      sessionStorage.setItem(PENDING_KEY, pendingInMemory);
     else sessionStorage.removeItem(PENDING_KEY);
   } catch {
-    /* Storage may be disabled; no request text belongs here. */
+    /* Keep the opaque handoff in memory when storage is disabled. */
   }
-  return null;
+  return pendingInMemory ?? null;
 }
 export const rememberPendingResearch = (id) => pendingIdentity(id);
 export function resolvePendingResearch(id) {

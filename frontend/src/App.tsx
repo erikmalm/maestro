@@ -413,6 +413,7 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
   const [chat, setChat] = useState("");
+  const chatDraftRevision = useRef(0);
   const [replyId, setReplyId] = useState("");
   const [feedbackSaving, setFeedbackSaving] = useState(false);
   const [model, setModel] = useState("");
@@ -703,6 +704,7 @@ export default function App() {
       return;
     }
     const submitted = chat;
+    const submittedRevision = chatDraftRevision.current;
     const submissionId = crypto.randomUUID().replaceAll("-", "");
     let runId = "";
     let origin = workspace.active_chat_id;
@@ -747,7 +749,11 @@ export default function App() {
       return api.loadWorkspace(origin);
     });
     if (runId) {
-      setChat((draft) => (draft === submitted ? "" : draft));
+      setChat((draft) =>
+        chatDraftRevision.current === submittedRevision && draft === submitted
+          ? ""
+          : draft,
+      );
       setToast("Request recorded. Follow it in Research.");
     }
     if (
@@ -1128,7 +1134,10 @@ export default function App() {
                   maxLength={32000}
                   rows={3}
                   value={chat}
-                  onChange={(event) => setChat(event.target.value)}
+                  onChange={(event) => {
+                    chatDraftRevision.current += 1;
+                    setChat(event.target.value);
+                  }}
                   onKeyDown={(event) => {
                     if (
                       event.key === "Enter" &&

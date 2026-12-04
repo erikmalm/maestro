@@ -768,6 +768,34 @@ test("returning to Workspace reads a reply published after the admission snapsho
   expect(state.reviewedPosts).toHaveLength(1);
 });
 
+test("late reviewed-chat admission preserves a newer identical Workspace draft", async ({
+  page,
+}) => {
+  const state = await fixture(page, [], true);
+  const gate = deferred();
+  state.reviewed = async (route, run) => {
+    await gate.promise;
+    await route.fulfill({ status: 202, json: { run, created: true } });
+  };
+  await page.goto(`/?chat=${chatId}`);
+  const input = page.getByRole("textbox", { name: "Message Maestro" });
+  const text =
+    "This identical newer Workspace draft belongs to my next request.";
+  await input.fill(text);
+  await page
+    .getByRole("button", { name: "Review request", exact: true })
+    .click();
+  await expect.poll(() => state.reviewedPosts.length).toBe(1);
+  await input.fill("A different unsent draft in between.");
+  await input.fill(text);
+  gate.release();
+  await expect(selected(page).getByRole("status")).toHaveText("Queued");
+  await page.getByRole("button", { name: "Workspace", exact: true }).click();
+  await expect(input).toHaveValue(text);
+  expect(state.reviewedPosts).toHaveLength(1);
+  expect(state.posts).toHaveLength(0);
+});
+
 for (const usageStatus of ["pending", "unknown"] as const) {
   test(`reviewed message usage is explicit when ${usageStatus} and refreshes to settled totals`, async ({
     page,
@@ -843,6 +871,98 @@ test("a lost reviewed-chat receipt reconciles its opaque identity without anothe
     ),
   ).not.toContain(text);
 });
+
+for (const storageFailure of ["access denied", "writes denied"] as const) {
+  test(`reviewed pending identity survives when sessionStorage has ${storageFailure}`, async ({
+    page,
+  }) => {
+    const state = await fixture(page, [], true);
+    await page.addInitScript((failure) => {
+      const storage = window.sessionStorage;
+      Object.assign(window, {
+        researchStorageSnapshot: () =>
+          JSON.stringify({
+            session: { ...storage },
+            local: { ...localStorage },
+          }),
+      });
+      if (failure === "access denied") {
+        Object.defineProperty(window, "sessionStorage", {
+          get() {
+            throw new DOMException("Synthetic storage denial", "SecurityError");
+          },
+        });
+      } else {
+        const setItem = Storage.prototype.setItem;
+        const removeItem = Storage.prototype.removeItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (this === storage && key === "maestro.research.pending")
+            throw new DOMException(
+              "Synthetic storage quota",
+              "QuotaExceededError",
+            );
+          return setItem.call(this, key, value);
+        };
+        Storage.prototype.removeItem = function (key) {
+          if (this === storage && key === "maestro.research.pending")
+            throw new DOMException("Synthetic storage denial", "SecurityError");
+          return removeItem.call(this, key);
+        };
+      }
+    }, storageFailure);
+    const gate = deferred();
+    state.reviewed = async (route, run) => {
+      state.runs = [];
+      await gate.promise;
+      state.runs = [run];
+      await route.abort("failed");
+    };
+    await page.goto(`/?chat=${chatId}`);
+    const text =
+      "Private pending Workspace request stays out of browser storage.";
+    await page.getByRole("textbox", { name: "Message Maestro" }).fill(text);
+    await page
+      .getByRole("button", { name: "Review request", exact: true })
+      .click();
+    await expect.poll(() => state.reviewedPosts.length).toBe(1);
+    await page.getByRole("button", { name: "Research", exact: true }).click();
+    await expect(
+      page.getByText("No recorded runs are available.", { exact: true }),
+    ).toBeVisible();
+    const input = page.getByRole("textbox", {
+      name: "Research request",
+      exact: true,
+    });
+    await expect(input).toBeDisabled();
+    await expect(
+      page.getByText("An earlier submission may already have been recorded.", {
+        exact: false,
+      }),
+    ).toBeVisible();
+    gate.release();
+    await expect(
+      page.getByRole("button", { name: "New chat", exact: true }),
+    ).toBeEnabled();
+    await focus(page);
+    await expect(selected(page).getByRole("status")).toHaveText("Queued");
+    state.runs[0] = {
+      ...state.runs[0],
+      state: "answered",
+      chat_route: { ...state.runs[0].chat_route!, decision: "direct" },
+    };
+    await focus(page);
+    await expect(input).toBeEnabled();
+    expect(state.reviewedPosts).toHaveLength(1);
+    expect(state.posts).toHaveLength(0);
+    expect(
+      await page.evaluate(() =>
+        (
+          window as unknown as { researchStorageSnapshot: () => string }
+        ).researchStorageSnapshot(),
+      ),
+    ).not.toContain(text);
+  });
+}
 
 test("a rejected reviewed-chat admission preserves the draft and clears pending identity", async ({
   page,

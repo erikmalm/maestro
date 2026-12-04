@@ -82,16 +82,6 @@ For permanent native storage, follow the [Windows archive setup](docs/WINDOWS_BA
 
 Use **Keywords**, **Exact source domain** and inclusive UTC retrieval dates to search saved titles/text, then open the same pinned source viewer. **Clear filters** restores the date-ordered inventory and its pagination. Search returns at most 20 verified versions: exact-query matches first, then keyword rank; domain/date-only results use newest retrieval first. Limited or skipped results are labelled; narrow the search to find more. These [#43](https://github.com/erikmalm/maestro/issues/43) controls reuse [#22](https://github.com/erikmalm/maestro/issues/22)'s local `POST /api/context/search`, with query text in the body, zero model/hosted calls and no lookup writes. Matches still need request-specific evidence review. See the [API contract and bounds](docs/SEARCH_CONTEXT_STORAGE.md#local-candidate-lookup-22).
 
-## Review a chat request (preview)
-
-With a tested Local Ollama connection, write in **Workspace**, choose the model and click **Review request**. Its recorded run opens in **Research**, where the existing progress, cancel and reload controls apply. The displayed model and originating conversation are captured at submission.
-
-One memory-free assessment chooses a direct reply, material clarification or Research, including factual/current questions without explicit search wording. Eligible local memory is used only after a direct decision; that reply has no hosted tools. Research retains the originating conversation's privacy restrictions and existing enabled/tested search settings. Memory-informed history remains ineligible for hosted search even when omitted from assessment.
-
-Direct replies normally use two model calls; clarification uses one. Research reuses the initial requirements and existing evidence/answer/review stages. All work shares the original seven-call/180-second ceiling, token/spending caps and at most one hosted search. Unavailable or invalid Research does not fall back to an unsupported direct answer.
-
-Direct replies and clarification appear in the original conversation. Research leaves a result/findings link there, opening the same saved-run viewer and current source checks rather than another copy of source-backed prose. Unconfirmed admission is reconciled by its opaque identity without automatically repeating inference. Ordinary **Send** remains the default; measured routing acceptance and rollout approval still precede #31's legacy-code retirement.
-
 ## Research with saved evidence and optional web search
 
 Main `63979fc` includes requirements, saved-evidence coverage, cited drafts, final review, the acquisition journal and [PR #57](https://github.com/erikmalm/maestro/pull/57)'s bounded capture/storage protections. This #29 candidate connects one optional targeted search to that same evidence loop. Automatic calculations remain deferred to [#52](https://github.com/erikmalm/maestro/issues/52).
@@ -115,6 +105,22 @@ New Research submissions select `research_answer`, with saved-only as the defaul
 The merged [#28 acquisition journal](https://github.com/erikmalm/maestro/issues/28) records owned attempts and prevents duplicate/uncertain redispatch through the existing shared quota ledger. Merged #57 supplies [#36](https://github.com/erikmalm/maestro/issues/36)'s bounded capture/storage slice. Settings displays its source/warning/batch/free-space limits and capture warnings; the existing strict `PUT /api/context` configures them. See the [contract and ranges](docs/ARCHIVE_POLICY.md#bounded-capture-candidate-36). Whole-source refusals are explicit; a warning on a successfully saved large source is separate from a storage error.
 
 Local candidate reads share a 2 MiB body budget across run queries. Passage selection retains its 2 MiB input, two-second and ten-million SQLite-step allowances, with a 7,000-byte/six-passage model packet. Dense-source omissions remain explicit. Legacy chat keeps its 1,200-character clipping and 131,072-byte response cap. Targeted acquisition instead binds a 2 MiB response cap and configured source/batch limits into booking/attempt identity, retaining complete accepted returned text and refusing oversized input. Accounting labels (#20), automatic routing rollout (#38), code retirement (#31) and full-page/PDF fetching remain separate.
+
+## Review a chat request (preview)
+
+With a tested Local Ollama connection, write in **Workspace**, choose the model and click **Review request**. Its recorded run opens in **Research**, where the existing progress, cancel and reload controls apply. The displayed model and originating conversation are captured at submission.
+
+One memory-free assessment chooses a direct reply, material clarification or Research, including factual/current questions without explicit search wording. Eligible local memory is used only after a direct decision; that reply has no hosted tools. Research retains the originating conversation's privacy restrictions and existing enabled/tested search settings. Memory-informed history remains ineligible for hosted search even when omitted from assessment.
+
+Direct replies normally use two model calls; clarification uses one. Research reuses the initial requirements and existing evidence/answer/review stages. All work shares the original seven-call/180-second ceiling, token/spending caps and at most one hosted search. Unavailable or invalid Research does not fall back to an unsupported direct answer.
+
+Direct replies and clarification appear in the original conversation. Research leaves a result/findings link there, opening the same saved-run viewer and current source checks rather than another copy of source-backed prose. Unconfirmed admission is reconciled by its opaque identity without automatically repeating inference. Ordinary **Send** remains the default; measured routing acceptance and rollout approval still precede #31's legacy-code retirement.
+
+## Reviewed-chat API foundation (preview)
+
+The opt-in `POST /api/chat/reviewed` endpoint accepts an opaque submission ID, the original text, originating chat ID and selected model under the existing session/CSRF checks. One owned memory-free assessment chooses direct, clarification or Research; ordinary Send stays unchanged. Direct recall remains local and respects the captured privacy policy. Research uses the existing stages and cumulative allowances.
+
+This API slice includes pre-dispatch memory withdrawal/revision checks and atomic bounded chat publication. The Workspace button/viewer changes are a separate UI PR, and the routing quality runner/corpus is a separate validation PR. No default rollout or caller retirement is included. Measured routing remains 6/10; the 41 approved local attempts and previous hosted allowance are spent, and live capture/exact reuse remains a separate acceptance gate.
 
 ## Private memory
 
@@ -171,9 +177,7 @@ Requirements extraction also has a versioned [quality corpus](tests/fixtures/res
 .\.venv\Scripts\python.exe scripts/check_research_requirements.py --model gpt-oss:20b --base-url http://127.0.0.1:11434 --report "$env:TEMP\maestro-requirements-quality.json"
 ```
 
-This makes real local calls in a retained synthetic workspace, with no existing workspace/credential reads, memory recall, evidence lookup or hosted search. It is excluded from normal unit tests. `--case` selects a single fixture; there are no automatic retries. Reports use new files and retain the workspace and raw accounting after errors. An uncertain completion stops the run with exit code 2 and `recovery_required`; use the supported recovery procedure, including a confirmed restart of the original Ollama server, before further inference. A passing corpus establishes only those annotated cases for the selected model/configuration, not general semantic accuracy.
-
-Add `--routing` and a new report filename to measure the ten frozen [reviewed-chat routing cases](tests/fixtures/reviewed_routing_quality.json), including a prior-result rewrite and an edit requesting current facts. This mode defaults to 32K context and makes at most one actual route/requirements call per case. Direct continuations are synthetic and the Research archive is empty; no hosted search or recall is allowed. Reports separate actual/synthetic calls, route errors, latency, tokens and held allowances. This measures routing and requirements only; it does not prove cited-rewrite quality or a fully real answer pipeline. Respect any pending shared-server recovery gate before running it.
+This makes real local calls in a disposable workspace, with no existing workspace/credential reads, memory recall, evidence lookup or hosted search. It is excluded from normal unit tests. `--case` selects a single fixture; there are no automatic retries. An uncertain completion stops the run with exit code 2 and `recovery_required`; restart the original Ollama server before running further checks. A passing corpus establishes only those annotated cases for the selected model/configuration, not general semantic accuracy.
 
 Saved-evidence review has a separate opt-in local check using public synthetic saved sources, including historical/current dates, conflicting figures, support beyond character 1,200 and two-item partial coverage with an explicit missing metric:
 
