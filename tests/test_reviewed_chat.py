@@ -170,6 +170,59 @@ class ReviewedChatTests(unittest.TestCase):
         self.assertTrue(run["permissions"]["memory_derived"])
         self.assert_usage(run, 2)
 
+    def withdrawn_recall_before_dispatch(self, revise):
+        marker = "PRIVATE_RECALL_WITHDRAWAL_61"
+        remembered = self.client.post("/api/memory", json={"content": "Aurora examples should use " + marker}, headers=self.headers)
+        self.assertEqual(remembered.status_code, 200, remembered.text)
+        memory_id = remembered.json()["id"]
+        original, changed = self.fixture.inference, []
+
+        def metadata(config, path, payload, deadline):
+            if path == "/api/show":
+                with closing(sqlite3.connect(backend.DATABASE)) as db:
+                    row = db.execute("SELECT kind FROM research_stages WHERE state='reserved' ORDER BY created_at DESC LIMIT 1").fetchone()
+                if row and row[0] == "direct" and not changed:
+                    memory = MemoryStore(backend.DATABASE, backend.TIMEZONE)
+                    if revise:
+                        memory.update(memory_id, "A revised Aurora preference.")
+                    else:
+                        memory.forget(memory_id)
+                    changed.append(True)
+            return original(config, path, payload, deadline)
+
+        self.fixture.inference = metadata
+        payload = self.payload(text="Explain aurora.")
+        with patch.object(MemoryStore, "recall", new=REAL_RECALL):
+            admitted = self.post(payload)
+        run = self.requirements.get(admitted["run"]["id"])
+        self.assertTrue(changed)
+        self.assertEqual(run["state"], "failed")
+        self.assertEqual([kind for kind, _ in self.calls], ["route"])
+        self.assertNotIn(marker, json.dumps([self.calls, self.messages()]))
+        self.assert_usage(run, 1)
+        ledger = backend.provider().read_state()["ledger"]
+        self.assertEqual([entry["status"] for entry in ledger], ["settled", "failed"])
+        self.assertEqual(ledger[-1]["model_calls"], 0)
+        self.assertFalse(self.post(payload)["created"])
+        self.assertEqual(len(self.calls), 1)
+
+    def test_forgetting_recalled_memory_before_dispatch_withholds_the_direct_prompt(self):
+        self.withdrawn_recall_before_dispatch(revise=False)
+
+    def test_revising_recalled_memory_before_dispatch_withholds_the_stale_direct_prompt(self):
+        self.withdrawn_recall_before_dispatch(revise=True)
+
+    def test_forgetting_after_direct_dispatch_preserves_the_returned_reply_without_replay(self):
+        remembered = self.client.post("/api/memory", json={"content": "Aurora examples should use PRIVATE_DISPATCHED_RECALL."}, headers=self.headers)
+        self.assertEqual(remembered.status_code, 200, remembered.text)
+        self.direct_hook = lambda payload: MemoryStore(backend.DATABASE, backend.TIMEZONE).forget(remembered.json()["id"])
+        with patch.object(MemoryStore, "recall", new=REAL_RECALL):
+            run = self.submit(text="Explain aurora.")
+        self.assertEqual(run["state"], "answered")
+        self.assertIn("PRIVATE_DISPATCHED_RECALL", json.dumps(self.calls[-1][1]))
+        self.assertEqual(self.messages()[-1]["text"], self.reply)
+        self.assert_usage(run, 2)
+
     def test_disabled_recall_ceiling_is_never_granted_by_direct_child_stage(self):
         with backend.workspace_transaction() as state:
             state.setdefault("work_config", {})["memory_recall_count"] = 0
@@ -409,6 +462,41 @@ class ReviewedChatTests(unittest.TestCase):
         self.assertEqual(message["usage_status"], "known")
         self.assertEqual((message["input_tokens"], message["output_tokens"]), (82, 14))
         self.assertEqual(len(self.messages()), 2)
+
+    def leave_workspace_room(self, room):
+        with backend.workspace_transaction() as state:
+            state["synthetic_padding"] = ""
+            size = len(json.dumps(state).encode("utf-8"))
+            state["synthetic_padding"] = "x" * (MAX_PROVIDER_STATE_BYTES - size - room)
+
+    def test_oversized_publication_keeps_known_usage_without_exchange_or_reflection_orphans(self):
+        with backend.workspace_transaction() as state:
+            state.setdefault("work_config", {}).update(enabled=True, idle_seconds=3600)
+        original = deepcopy(backend.selected_chat(backend.read_workspace(), self.chat_id))
+        self.direct_hook = lambda payload: self.leave_workspace_room(128)
+        payload = self.payload()
+        admitted = self.post(payload)
+        run = self.requirements.get(admitted["run"]["id"])
+        self.assertEqual(run["state"], "failed")
+        self.assertEqual(backend.selected_chat(backend.read_workspace(), self.chat_id), original)
+        with closing(sqlite3.connect(backend.DATABASE)) as db:
+            self.assertLessEqual(db.execute("SELECT length(CAST(value AS BLOB)) FROM workspace WHERE id=1").fetchone()[0], MAX_PROVIDER_STATE_BYTES)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_checkpoints WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_jobs WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+        self.assert_usage(run, 2)
+        self.assertTrue(all(entry["status"] == "settled" for entry in backend.provider().read_state()["ledger"]))
+        self.assertFalse(self.post(payload)["created"])
+        self.assertEqual(len(self.calls), 2)
+
+    def test_bounded_publication_remains_answered_and_readable_near_workspace_limit(self):
+        self.direct_hook = lambda payload: self.leave_workspace_room(4096)
+        run = self.submit()
+        self.assertEqual(run["state"], "answered")
+        self.assertEqual(self.messages()[-1]["text"], self.reply)
+        with closing(sqlite3.connect(backend.DATABASE)) as db:
+            self.assertLessEqual(db.execute("SELECT length(CAST(value AS BLOB)) FROM workspace WHERE id=1").fetchone()[0], MAX_PROVIDER_STATE_BYTES)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_checkpoints WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 1)
+        self.assert_usage(run, 2)
 
     def test_delete_during_direct_reply_prevents_late_exchange_append(self):
         def delete(payload):

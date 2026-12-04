@@ -78,6 +78,28 @@ class ArchiveStatusTests(unittest.TestCase):
             self.assertEqual(list(self.archive.glob("records/captures/*/*.json")), [])
             self.assertEqual(store.status()["indexed_count"], 0)
 
+    def test_index_file_total_remains_safe_when_current_credentials_withhold_configuration(self):
+        with TestClient(backend.app) as client:
+            headers, config = self.enable(client)
+            configured = {**config, "public_sources": ["https://reports.example.org"]}
+            response = client.put("/api/context", json=configured, headers=headers)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.capture()
+            original = client.get("/api/context").json()
+            self.assertGreater(original["private_index_file_bytes"], 0)
+            before = self.snapshot()
+            self.keys[ENDPOINT] = "reports.example.org"
+            for path in ("/api/context", "/api/workspace"):
+                response = client.get(path)
+                self.assertEqual(response.status_code, 200, response.text)
+                status = response.json() if path == "/api/context" else response.json()["context_archive"]
+                self.assertIsNone(status["config"])
+                self.assertTrue(status["config_error"])
+                self.assertEqual(status["private_index_file_bytes"], original["private_index_file_bytes"])
+                self.assertNotIn("reports.example.org", response.text)
+            self.assertEqual(backend.context_store()._state()["config"], original["config"])
+            self.assertEqual(self.snapshot(), before)
+
     def test_content_limits_roundtrip_and_toggle_preserves_current_values(self):
         with TestClient(backend.app) as client:
             headers, config = self.enable(client)

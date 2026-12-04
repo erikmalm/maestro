@@ -608,7 +608,7 @@ class ContextStoreTests(unittest.TestCase):
                 raise PermissionError("Synthetic index attribute denial")
             return stat(path, *args, **kwargs)
         with patch.object(Path, "stat", denied_stat):
-            self.assertEqual((self.store.status()["indexed_count"], self.store.status()["last_error"]), (0, "The local source index needs rebuilding."))
+            self.assertEqual((self.store.status()["indexed_count"], self.store.status()["last_error"]), (0, "Private index file sizes could not be measured."))
             self.assert_missing_capture(saved["capture_id"])
         self.assertEqual(self.store.get_capture(saved["capture_id"]), saved)
         obj = next(self.archive.glob("objects/sha256/*/*.txt"))
