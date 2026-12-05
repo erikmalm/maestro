@@ -106,6 +106,12 @@ The merged [#28 acquisition journal](https://github.com/erikmalm/maestro/issues/
 
 Local candidate reads share a 2 MiB body budget across run queries. Passage selection retains its 2 MiB input, two-second and ten-million SQLite-step allowances, with a 7,000-byte/six-passage model packet. Dense-source omissions remain explicit. Legacy chat keeps its 1,200-character clipping and 131,072-byte response cap. Targeted acquisition instead binds a 2 MiB response cap and configured source/batch limits into booking/attempt identity, retaining complete accepted returned text and refusing oversized input. Accounting labels (#20), routing (#38), code retirement (#31) and full-page/PDF fetching remain separate.
 
+## Reviewed-chat API foundation (preview)
+
+The opt-in `POST /api/chat/reviewed` endpoint accepts an opaque submission ID, the original text, originating chat ID and selected model under the existing session/CSRF checks. One owned memory-free assessment chooses direct, clarification or Research; ordinary Send stays unchanged. Direct recall remains local and respects the captured privacy policy. Research uses the existing stages and cumulative allowances.
+
+This API slice includes pre-dispatch memory withdrawal/revision checks and atomic bounded chat publication. The Workspace button/viewer changes are a separate UI PR, and the routing quality runner/corpus is a separate validation PR. No default rollout or caller retirement is included. Measured routing remains 6/10; the 41 approved local attempts and previous hosted allowance are spent, and live capture/exact reuse remains a separate acceptance gate.
+
 ## Private memory
 
 Open **Memory** from the sidebar or **Open memory** in Settings to explore the map of facts, preferences, working identity and lessons. Select a memory to read its sources, edit it or forget it. Search and scope filters narrow the map; **List** provides a text view. You can also save a fact/preference for all local chats or just the current conversation. Facts/preferences use scoped keyword recall; working notes share the configured recall allowance. Memory stays in local Ollama chat without hosted search. Saving memory makes no model call.
