@@ -378,6 +378,56 @@ class ReviewedRoutingQualityTests(unittest.TestCase):
                     self.assertEqual(db.execute("SELECT COUNT(*) FROM research_runs").fetchone()[0], 1)
                     self.assertEqual(db.execute("SELECT COUNT(*) FROM research_stages").fetchone()[0], 1)
 
+    def test_constrained_false_direct_stops_before_creating_the_next_run(self):
+        cases = [case for case in load_routing_cases() if case["id"] in ("historical_finance", "historical_sport")]
+        original = raw
+
+        def wrong_direct(case):
+            return {"route": "direct", "assessment": None} if case["id"] == cases[0]["id"] else original(case)
+
+        with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory, \
+                patch(__name__ + ".raw", new=wrong_direct):
+            code, report, payloads = self.run_fake(directory, cases)
+            self.assertEqual((code, len(payloads), len(report["results"])), (1, 1, 1))
+            self.assertFalse(report["passed"])
+            self.assertFalse(report["recovery_required"])
+            result = report["results"][0]
+            self.assertEqual(result["case"], "historical_finance")
+            self.assertEqual(result["measurement"], "routing_only")
+            self.assertEqual(result["failures"], ["false_direct"])
+            self.assertEqual((result["actual_inference_calls"], result["synthetic_inference_calls"]), (1, 1))
+            self.assertEqual(json.loads(result["raw_reply"]), {"route": "direct", "assessment": None})
+            self.assertEqual(result["consumed"]["model_calls"], 2)
+            self.assertEqual(result["consumed"]["hosted_searches"], 0)
+            self.assertFalse(any(result["reserved"].values()))
+            self.assertEqual(len(report["provider_accounting"]), 2)
+            self.assertTrue(all(entry["status"] == "settled" for entry in report["provider_accounting"]))
+            with closing(sqlite3.connect(Path(report["workspace"]) / "private" / "workspace.sqlite3")) as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM research_runs").fetchone()[0], 1)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM research_stages").fetchone()[0], 2)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM research_finishing").fetchone()[0], 0)
+                self.assertIsNone(db.execute("SELECT claim_token FROM research_runs").fetchone()[0])
+                self.assertTrue(all(not any(json.loads(row[0]).values())
+                                    for row in db.execute("SELECT reserved FROM research_stages")))
+
+    def test_unrestricted_false_direct_can_still_measure_the_next_case(self):
+        cases = [case for case in load_routing_cases() if case["id"] in ("factual_update", "stale_weather")]
+        self.assertFalse(cases[0]["constraints"])
+        original = raw
+
+        def wrong_direct(case):
+            return {"route": "direct", "assessment": None} if case["id"] == cases[0]["id"] else original(case)
+
+        with tempfile.TemporaryDirectory(prefix="maestro-requirements-quality-") as directory, \
+                patch(__name__ + ".raw", new=wrong_direct):
+            code, report, payloads = self.run_fake(directory, cases)
+            self.assertEqual((code, len(payloads), len(report["results"])), (1, 2, 2))
+            self.assertEqual(report["results"][0]["failures"], ["false_direct"])
+            self.assertTrue(report["results"][1]["passed"])
+            self.assertFalse(report["passed"])
+            self.assertFalse(report["recovery_required"])
+            self.assertTrue(all(not any(result["reserved"].values()) for result in report["results"]))
+
     def test_known_quality_failures_can_still_measure_the_next_case(self):
         original = raw
         for invalid, expected, identities in (

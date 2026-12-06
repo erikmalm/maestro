@@ -275,7 +275,8 @@ def main():
                     # Grading can fail before checking annotated restrictions.
                     # Stop rather than continue from an unverified restricted assessment.
                     if (counts["restriction_errors"] or "restriction_error" in result.get("failures", [])
-                            or case.get("constraints") and "assessment_error" in result.get("failures", [])):
+                            or case.get("constraints") and any(failure in result.get("failures", [])
+                                                                for failure in ("assessment_error", "false_direct"))):
                         break
         except Exception as error:
             # A read/setup failure cannot prove settlement. Preserve raw local
