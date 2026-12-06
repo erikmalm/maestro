@@ -1,13 +1,19 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-06, Europe/Stockholm. PR #59 saved-source reuse acceptance passed; no merge. Check live GitHub before acting and follow `AGENTS.md`.
+Checkpoint: 2026-12-06, Europe/Stockholm. User-approved PR #59 is merged; check live GitHub and follow `AGENTS.md`.
 
-## Current increment: exact saved-source reuse accepted
+## Current delivery: PR #59 merged
+
+- The user approved exact head `3cf011c28d8a7d9e768805a102d6df920d2494f5`. PR #59 merged into main as `3c96a9ccb79e806c68d819d0776903223251aed4`, with parents `ffe8613` / `3cf011c` and exact approved tree `5ecc85cebbbfdeb2431bbd21e832572988888045`. Independent pre/post merge audit confirms source/tree identity; issue #29 is closed as completed. No other PR merge was approved or performed in this delivery.
+- The delivered source retains the recorded **946 backend / 128 browser / build** baseline and the accepted hosted capture plus exact saved-source reuse below. GitHub reports zero check runs and commit statuses for this head; both inline threads are resolved, and the user retained independent self-review instead of another Copilot request. No unchanged-source broad rerun or provider/account call was needed for this merge. Main Research is saved-only by default with an explicit one-search acquisition option; ordinary Send and rollout/model defaults remain unchanged.
+- GitHub automatically retargeted PR #60 (`f46e41b`, including merged #64) to main. Next, refresh and independently review that candidate against delivered main before requesting its separate merge approval, then continue #69 (including #70) and UI #61. Routing remains **6/10**, with its separate **41/41** allowance spent; default cutover and caller retirement remain gated. Main/source worktrees and private receipts are preserved. This delivery record adds no application/runner/test code, abstraction, dependency or datastore.
+
+## Verified saved-source acceptance before merge (historical)
 
 - On reviewed commit `fe215273e27cd46e2873a66411ec40b8ac6c5645` (application identical to `154b7a8`), the exact original request **`What is the chemical symbol for gold?`** reached a genuine accepted semantic final review and cited answer **Au**. One new production-owned `saved_only` run used **4 actual local calls / 15,610 tokens / 29.432 seconds whole wall time** (28.780 accounted run seconds), including six local metadata operations within the same nonresetting 120-second deadline. Original gpt-oss:20b GGUF digest/profile, 32K/1,024 options, schemas, validators, graders and limits stayed unchanged; no stage/reply was seeded or replaced.
 - Actual accepted draft support resolves to **one of the original three exact source pins**: capture `ca43cfe096eb466da4eb2f6b5a09e07f`, content `5f2f8ce666a7b066346e300ddc8ef2800501c764d7fe943f4fad85943d203dc4`, manifest `19befabc4497d1a31cb3a5b9996af4e98ef3c790d0341f38f432370589a010fd`. All evidence pins are original; all three bodies, capture records and retrieval timestamps remain unchanged. **Zero acquisition attempts, new captures, hosted searches, remote model calls, source fetches or provider account/billing requests.** All four usage entries are settled, every run/stage/finishing hold is zero, and no recovery/retry ran. Original evidence and personal data remain preserved; only the verified disposable copy was used.
 - Independently reviewed private guard/plan, ten passing normal/optimized fake checks, bounded credential-screened visible completion observations and receipt are at `C:\Users\malme\AppData\Local\Maestro\handoff-evidence\2026-12-06-saved-reuse-prepared-84e2`. Reviewed guard SHA256 `24a688d732e5d5e55072e5bffd37b11bf86301eb4e183c0abbb5c9c748b6c12b`; `report.json` SHA256 `22eb2958d915919ecef35c0eb4d0eb6ae3f1515aa01e09a7a25397465d247420`. No hidden reasoning was accessed/exported. Copied profile/limits and previous rows are unchanged. Historical wire thinking was not retained; current sent mode is recorded without claiming exact historical wire equivalence.
-- **The bounded #59 hosted-capture plus exact saved-source reuse acceptance now passes.** The earlier failed repeat remains retained with its precise cause unknown; this pass does not diagnose it or establish broad model reliability. Routing remains **6/10**, with its separate **41/41** allowance spent. PR #59 is unmerged; each merge still requires human approval and the user explicitly prohibited merging in this task. Production/runner/tests **+0/-0** in the repository; handoff only. Additional verified local API cost is **USD 0** (hardware/electricity unmeasured); the prior USD 0.008 hosted debit / USD 59.992 balance remains an earlier observation, with no new account poll.
+- **The bounded #59 hosted-capture plus exact saved-source reuse acceptance now passes.** The earlier failed repeat remains retained with its precise cause unknown; this pass does not diagnose it or establish broad model reliability. Routing remains **6/10**, with its separate **41/41** allowance spent. At that acceptance checkpoint, PR #59 was unmerged and the user prohibited merging. The subsequent approval and delivery are recorded above; other merges still require separate human approval. Production/runner/tests **+0/-0** in the repository; handoff only. Additional verified local API cost is **USD 0** (hardware/electricity unmeasured); the prior USD 0.008 hosted debit / USD 59.992 balance remains an earlier observation, with no new account poll.
 
 ## Earlier December 6 hosted verification and cost tracking (historical)
 
@@ -26,7 +32,7 @@ Checkpoint: 2026-12-06, Europe/Stockholm. PR #59 saved-source reuse acceptance p
 
 ## Delivered on main
 
-- Main is `ffe861302b5b75d234ccc72f21c87b8d534391be`: #62/#63 are delivered alongside bounded capture/storage, searchable Evidence and the bare-recency historical-period guard. Public Research remains saved-evidence-only. This branch's explicit acquisition remains default-off.
+- Main includes approved PR #59 merge `3c96a9c` alongside #62/#63, bounded capture/storage, searchable Evidence and the historical-period guard. Research remains saved-only by default; explicit acquisition is delivered without changing ordinary Send or rollout/model defaults.
 - Accepted supplied source text is bounded at 256 KiB. Logical archive/private-index file sizes are distinguished from unmeasured allocation/cloud storage. Keep #36/#20 open for remaining acceptance; legacy chat retains its excerpt clipping.
 
 ## Historical candidate baselines (November 30)
@@ -49,8 +55,8 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. Bounded live capture and exact saved-source reuse acceptance passed above. Preserve the earlier failed sample and reviewed code/test records; human merge approval remains required. This result authorizes no further live trial or retry.
-2. After #59 meets its gates and the user approves its merge, retarget/refresh #60 to main; follow with #69 (including merged #70), then UI #61; #60 already includes merged #64. Preserve the recorded correction results and calculation-category limitation. Refresh the dependent stack bottom-up; every merge still needs human approval.
+1. PR #59 is delivered after user approval. Preserve its earlier failed sample and accepted capture/reuse receipts; no further live trial or retry is authorized by delivery.
+2. Refresh the automatically retargeted #60 against current main; follow with #69 (including merged #70), then UI #61; #60 already includes merged #64. Preserve the recorded correction results and calculation-category limitation. Refresh the dependent stack bottom-up; every merge still needs human approval.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
 ## Working bounds
