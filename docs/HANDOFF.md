@@ -48,7 +48,7 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. Finish this main refresh and its independent review; obtain separate human approval before merging #60. PR #59's live capture/exact reuse gate is already accepted and delivered; preserve all earlier receipts.
+1. The main refresh and independent review are complete; obtain separate human approval before merging #60. PR #59's live capture/exact reuse gate is already accepted and delivered; preserve all earlier receipts.
 2. #60 already includes merged #64. After its separate approved delivery, refresh #69 (including merged #70/#66/#67), then UI #61. Each candidate retains independent review/acceptance and separate human merge approval; no other branch is changed by this refresh.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
