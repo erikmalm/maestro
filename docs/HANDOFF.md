@@ -1,106 +1,68 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-04, Europe/Stockholm. PR #63 conflict resolution after the user's #62 merge; check live GitHub before acting.
+Checkpoint: 2026-12-06, Europe/Stockholm. PR #59 saved-source reuse acceptance passed; no merge. Check live GitHub before acting and follow `AGENTS.md`.
 
-## Current increment
+## Current increment: exact saved-source reuse accepted
 
-- Main is `d5327a55c4ca5343cf57798ac29f97ad6fc6a352`: the user merged PR #62's native Windows HTTP Selector loop fix. PR #63 now includes that delivered fix and its native regression without changing either implementation. The merge conflict was confined to this handoff; application, test and frontend files combined cleanly. Independent integration/prose review is clear at tested merge `3e88c0bd152b75c128bef46f285bbf35d99a36d4`; subsequent changes are this validation record only.
-- Combined validation: **919 backend tests pass (174.385s)**, including all nine native checks; **126 browser tests pass (1.5m)** and the fresh production build passes. Browser cleanup released port 8777 and existing previews remain untouched. The test-only direct-Uvicorn browser fixture logged a nonfatal Windows Proactor reset callback; all tests/cleanup passed, and the separately exercised native entry point retains #62's Selector fix. Frontend files are byte-identical to reviewed `7d4bf0f`, so the prior desktop/mobile visual inspection remains applicable.
-- PR #63's accounting code/tests/frontend remain identical to reviewed head `7d4bf0f` and reviewed runtime `f408950`. Copilot review [6184740976](https://github.com/erikmalm/maestro/pull/63#pullrequestreview-6184740976) covers exact head `7d4bf0f` and recommends approval with no open findings or threads. The manual resolution adds no production/test lines or new abstraction, dependency or datastore; its current-main-relative feature remains production **+50/-6**, tests **+178/-2**, docs separate. Logical file bytes remain distinct from unknown resident/staging/cloud allocation; keep #20/#36 open.
-- PR #63 remains unmerged and human merge approval is required. Main Research stays saved-evidence-only. Use the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md) for the separate #59 stack and its hosted/quality gates. Validation uses disposable synthetic data/transports, with no live model/hosted call or personal-data migration.
+- On reviewed commit `fe215273e27cd46e2873a66411ec40b8ac6c5645` (application identical to `154b7a8`), the exact original request **`What is the chemical symbol for gold?`** reached a genuine accepted semantic final review and cited answer **Au**. One new production-owned `saved_only` run used **4 actual local calls / 15,610 tokens / 29.432 seconds whole wall time** (28.780 accounted run seconds), including six local metadata operations within the same nonresetting 120-second deadline. Original gpt-oss:20b GGUF digest/profile, 32K/1,024 options, schemas, validators, graders and limits stayed unchanged; no stage/reply was seeded or replaced.
+- Actual accepted draft support resolves to **one of the original three exact source pins**: capture `ca43cfe096eb466da4eb2f6b5a09e07f`, content `5f2f8ce666a7b066346e300ddc8ef2800501c764d7fe943f4fad85943d203dc4`, manifest `19befabc4497d1a31cb3a5b9996af4e98ef3c790d0341f38f432370589a010fd`. All evidence pins are original; all three bodies, capture records and retrieval timestamps remain unchanged. **Zero acquisition attempts, new captures, hosted searches, remote model calls, source fetches or provider account/billing requests.** All four usage entries are settled, every run/stage/finishing hold is zero, and no recovery/retry ran. Original evidence and personal data remain preserved; only the verified disposable copy was used.
+- Independently reviewed private guard/plan, ten passing normal/optimized fake checks, bounded credential-screened visible completion observations and receipt are at `C:\Users\malme\AppData\Local\Maestro\handoff-evidence\2026-12-06-saved-reuse-prepared-84e2`. Reviewed guard SHA256 `24a688d732e5d5e55072e5bffd37b11bf86301eb4e183c0abbb5c9c748b6c12b`; `report.json` SHA256 `22eb2958d915919ecef35c0eb4d0eb6ae3f1515aa01e09a7a25397465d247420`. No hidden reasoning was accessed/exported. Copied profile/limits and previous rows are unchanged. Historical wire thinking was not retained; current sent mode is recorded without claiming exact historical wire equivalence.
+- **The bounded #59 hosted-capture plus exact saved-source reuse acceptance now passes.** The earlier failed repeat remains retained with its precise cause unknown; this pass does not diagnose it or establish broad model reliability. Routing remains **6/10**, with its separate **41/41** allowance spent. PR #59 is unmerged; each merge still requires human approval and the user explicitly prohibited merging in this task. Production/runner/tests **+0/-0** in the repository; handoff only. Additional verified local API cost is **USD 0** (hardware/electricity unmeasured); the prior USD 0.008 hosted debit / USD 59.992 balance remains an earlier observation, with no new account poll.
 
-## Historical readiness (December 2)
+## Earlier December 6 hosted verification and cost tracking (historical)
 
-### PR #62 refresh
+- The user authorized retrying existing code after signup and tracking a **USD 60 monthly ceiling**. On unchanged #59 `154b7a8`, one guarded attempt made **five local calls / 18,094 tokens / 43.914 accounted run seconds**, seven local metadata operations and **one hosted search, HTTP 200**. The first run used four calls, completed acquisition, saved three exact pinned/body-hash-verified sources (89,053 / 21,124 / 15,266 characters), and accepted the gold-symbol answer. Captured content beyond 1,200 characters is verified; answer support beyond that offset was not observed.
+- The conditional saved-only repeat failed requirements extraction after one call, before evidence lookup, with zero hosted permission/calls. The requirements stage was not accepted; its raw reply and rejection reason were not retained, so the precise cause is unknown. The guard stopped without retry. **At that checkpoint, exact saved-source reuse remained unverified and #59 was held for acceptance and human merge approval.** All model/run/search accounting is settled with zero holds; the normal shared quota service records the single hosted request. Routing remains **6/10** and the separate **41/41** routing allowance remains spent. No schema, validator, grader, prompt, saved profile or rollout default changed.
+- Four authorized account GETs succeeded across before/after snapshots. Included credits fell **USD 60 -> USD 59.992**, matching reported usage **one request / USD 0.008**; purchased credits remain 0. The provider period is **2026-12-06 08:32:29 UTC -> 2027-01-06 08:32:29 UTC**. Verified local GGUF inference has USD 0 API charge; hardware/electricity are unmeasured. Rolling 30-day/self usage can lag/include other clients. Maintain the private `C:\Users\malme\AppData\Local\Maestro\handoff-evidence\2026-12-06-ollama-cost-check-71e4\COST_LEDGER.json` against the returned billing period; the user ceiling does not change application limits or authorize automatic spending/retries.
+- Fresh independently reviewed private guard/plan and retained run are at `C:\Users\malme\AppData\Local\Maestro\handoff-evidence\2026-12-06-hosted-acceptance-prepared-6c8d`. `retention-manifest.json` SHA256 `17c79b15d12491088516594bbf7eb02a1e408cd6eadc3f19d4fdee359ece37f5` verifies all 11 copied files/810,652 bytes; original run/old receipts are unchanged. The December 1 manifest and all 168 preserved/original files were reverified. Private preparation passed 25 fake checks normally/optimized plus seven recovery checks. Production/tests in the repository **+0/-0**; documentation only. Current access/acquisition success does not explain the old HTTP 402 or clear routing/reuse gates. The bounded attempt ended; no further live retry or merge ran.
 
-- PR #62 is refreshed by a normal merge onto main `218b304`; reviewed runtime `90da6c1b1362abdabd863f5ab7d471ffc5985e5a` preserves the existing native Windows HTTP Selector loop fix. Independent correctness/simplicity review is clear: worker loop policy, security checks and shutdown assertions remain unchanged. No new abstraction, dependency or datastore.
-- All **910 backend tests pass (190.091s)** with the pinned project environment, including all nine native lifecycle/security checks and the forced-reset/default-worker-loop regression. The earlier 60-case/240-reset stress result remains the historical baseline. The refresh adds no production/test lines; the PR's main-relative change is production **+3/-0**, tests **+41/-0**, with documentation counted separately.
-- Zero model/hosted calls; tests use owned disposable synthetic servers. Existing personal data/services are preserved. No PR merge or default rollout occurred. New Copilot requests remain waived for exhausted review budget; human merge approval remains required.
+## December 4 integration checkpoint (historical)
 
-### PR #63 refresh
+- Outcome: integrate delivered main `ffe861302b5b75d234ccc72f21c87b8d534391be` into PR #59 without changing acquisition behavior, shared limits, privacy fences or rollout defaults. The only merge conflict is this handoff; application, test and frontend changes combine cleanly. Independent correctness/simplicity integration review is clear at tested merge `3541321699a8b9c18b282e7636f293433417703c`; subsequent changes record validation only. Manual resolution adds no production/test lines, abstraction, dependency or datastore.
+- Combined candidate validation: **946 backend tests pass (177.527s)**, including the delivered native/accounting regressions; **128 browser tests pass (1.5m)** and the fresh production build passes. All workspaces/transports are disposable and synthetic, with zero live model/hosted calls. Acquisition and accounting UI source is unchanged from the respective prior desktop/mobile visual baselines. Existing previews/personal data remain untouched. Current-main-relative feature remains production **+471/-78**, tests **+711/-0**; docs separate.
+- The user merged #62's native Windows Selector-loop fix and #63's logical private-index accounting. Main's file tree matches tested/reviewed #63 head `8ca45b6`: **919 backend tests, 126 browser tests and production build pass**. These are the delivered-main baseline, not a claim about this refreshed candidate. Keep #20/#36 open: physical resident/staging allocation and cloud quota remain unknown.
+- **PR #59 remains unmerged and gated by live capture plus exact saved reuse.** The last authorized hosted request returned HTTP 402 before capture; its allowance is spent. The user has not confirmed restored account access. No provider call, retry, preload, recovery, deployment or default change is authorized by this refresh. Prepare/re-pin and independently review any future bounded check before requesting applicable authorization.
+- Separate routing evidence remains **6/10**, with **41/41 approved local attempts spent**. The December 4 output-budget manifest and all six copied files/three roots/416,359 bytes were independently reverified; source and copied hashes match, databases have settled accounting and zero holds, and originals remain unchanged. Exact receipts and the #59 -> #60 -> #64 -> #61 -> #66 -> #67 -> #68 dependency chain are in the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md).
 
-- **PR #63 / partial #20**, reviewed runtime `f4089506eccd48a9c0cb957f298aceebcefb1ea3`, is refreshed onto main `218b304` (including merged PR #65). Its metadata-only private-index logical file sizes and truthful unknown allocation/cloud labels are unchanged. Independent correctness/simplicity review is clear; this refresh adds no production code, tests, abstraction, dependency or datastore.
-- Refreshed validation: **918 backend tests pass (159.707s)**, **126 browser tests pass (1.6m)** and the production build passes. All 50 focused accounting/status/store checks pass. The first full run had only the known #56 Windows Proactor shutdown failure (918 tests, 192.801s); all eight native checks then passed independently (13.213s) before the complete passing rerun. No shutdown guard or timeout changed. The unchanged frontend retains its earlier desktop/mobile visual-inspection baseline.
-- Base-relative application production **+50/-6**, tests **+178/-2**; documentation is separate. The existing small `_index_file_bytes` helper samples only four fixed file names and ancestor metadata; it neither measures physical allocation nor traverses the archive. Keep #20/#36 open. All workspaces/transports were synthetic; zero live model/hosted calls, personal-data migration, PR merge or default cutover.
-- Main remains saved-evidence-only. The #59 -> #60 -> #64 -> #61 stack and remaining hosted/routing gates are recorded in the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md). New Copilot requests remain waived because its budget is exhausted; human merge approval is still required.
+## Delivered on main
 
-## Historical recency-guard checkpoint (November 30)
+- Main is `ffe861302b5b75d234ccc72f21c87b8d534391be`: #62/#63 are delivered alongside bounded capture/storage, searchable Evidence and the bare-recency historical-period guard. Public Research remains saved-evidence-only. This branch's explicit acquisition remains default-off.
+- Accepted supplied source text is bounded at 256 KiB. Logical archive/private-index file sizes are distinguished from unmeasured allocation/cloud storage. Keep #36/#20 open for remaining acceptance; legacy chat retains its excerpt clipping.
 
-- Main is `b02b193`: PR #57 bounded source storage and PR #58 Evidence search are merged; public Research remains saved-evidence-only. For the separate #59 -> #60 -> #64 -> #61 candidate stack and #18 delivery sequence, use the [current routing handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md). The user's Ollama restart and supported recovery released the unknown trial's holds without inference or retries; routing quality and hosted HTTP 402 remain unresolved.
-- `fix/recency-period-guard`, reviewed code `496413d`, is based directly on main. Bare `current`/`latest` (trimmed, case-insensitive) cannot establish a historical period. Old and newly retrieved excerpts remain unavailable, saved-review validation recomputes suitability, and synthetic API checks stop before writing or final acceptance. Genuine year/date/FY/event periods and `current ratio` retain existing behavior. This is not a routing fix or a general relative-period parser; records and sources are retained without migration.
-- Validation: **909 backend tests pass (175.869s)**, with 65 focused evidence/draft/final API checks and the fresh frontend production build. Frontend files are unchanged. All four new regression methods pass independently; before the fix they reproduced both recency-word answers being accepted. Independent correctness/simplicity review is clear at `496413d54b7ba659616822d9e768e2931d9c6c91`. Production **+2/-0**, tests **+68/-0**, docs **+11/-2**; no new abstraction, schema, dependency or datastore. Zero model/hosted calls for this change.
-- The user waived new Copilot requests because its budget is exhausted. Human approval remains required before any merge or default cutover.
+## Historical candidate baselines (November 30)
 
-The remaining sections preserve the November 28 checkpoint; use the current links above for candidate status and next actions.
+- November 30 refresh: runtime `33ba589` integrates main `218b304` and passes **936 backend tests (180.865s)**. The subsequent fixture-only `428c4c9` scopes the numeric credential to the real diagnostic screen, preserving production fences and requiring one generic failure event; seven HTTP checks and five independent repetitions pass. New production **+0/-0**, fixture **+14/-4**, docs separate. The routing handoff records the refreshed combined stack validation.
 
-## Historical delivery (November 28)
+### Earlier candidates
 
-- **PR #57 merged as `63979fc`**, with the same file tree as reviewed head
-  `936ee28`. Fresh Copilot review [6096498883](https://github.com/erikmalm/maestro/pull/57#pullrequestreview-6096498883)
-  recommends approval with no open findings. The user explicitly approved merging.
-  Recorded validation: 905 backend tests; 113 browser tests and production build.
-  Independent simplicity review found no additional issue. Keep #36 open; #20's
-  remaining accounting labels are separate.
-- Main now supports complete accepted supplied source text up to 256 KiB, with
-  capture/capacity and processing bounds. Legacy chat still clips search excerpts
-  to 1,200 characters. Public Research on main remains saved-evidence-only.
-- **Candidate #43:** `feat/evidence-search` adds local keyword/domain/UTC-date
-  search to the existing Evidence page. No new datastore, dependency or module.
-  Baseline 123 browser tests and the production build pass. The PR #58 review
-  found a ready-but-skipped results diagnostic gap; two failing regressions now
-  pass with all 24 Evidence tests and the build. Independent follow-up review is
-  clear; fresh GitHub review is pending. A disposable real-backend
-  check verified combined filters, ordering, exact pins and source withdrawal.
-  Desktop/mobile layouts were inspected. All data/transports were synthetic;
-  zero hosted/model calls. GitHub review and merge are still delivery gates.
-- **In progress #29:** `feat/targeted-research-acquisition` adds an explicit,
-  default-off research mode, one gap-driven acquisition, capture, reassessment,
-  writing and review. UI build/26 browser tests and independent frontend review
-  pass; backend implementation, full validation and review are still in progress.
-  Do not treat the branch as a delivered or live-verified acquisition path.
+- **PR #59 / #29**, runtime `9a5416f`: explicit default-off acquisition, durable capture, reassessment, writing and review. Safe numeric HTTP failures now survive into existing Research activity without provider error bodies; authentication, cooldown, shared quota and no-retry behavior remain unchanged. Independent correctness/simplicity reviews are clear; **932 backend tests (183.690s)**, 96 focused checks and 24 independent checks pass on the identical reviewed tree. Production follow-up **+43/-11**, tests **+143/-0**; no frontend/schema/dependency/datastore change. The unchanged frontend retains its 127-browser/build baseline. Acquisition plus exact saved reuse remains blocked by the live provider result below.
 
-## Autonomous pilot
+- **PR #60 / #30**, `feat/research-review-triage`, stacked on #59: one justified rewrite or evidence-gap correction in the original run. New answers capture the approved **7 calls / 180 cumulative seconds**; token/spend caps and one hosted search stay unchanged. Old runs retain captured policies; #29 alone keeps 4 calls/120 seconds. The targeted-row no-progress finding is fixed locally: accepted-row paraphrases cannot replace an unchanged rejection. All **70 focused checks**, **39 combined acquisition/correction checks** and independent integration review pass. Final broad validation, fresh GitHub review and real-model triage measurement remain; no improved model classification is yet claimed.
 
-The user authorized focused automatic progress toward the search/evidence-library
-goal. Follow `AGENTS.md`: small demonstrable PRs, independent correctness/simplicity
-review and fresh GitHub review after substantive changes. The user retains merge
-approval. Resolve routine implementation issues; stop for material product or
-architecture decisions. Copilot quota was increased; keep review requests sensible.
+## Live acceptance checkpoint
 
-Argus was inspected read-only at `C:\GitHub\argus`. It already owns market,
-financial and private portfolio records. Future integration should use its API;
-this milestone adds no financial actions or finance-specific store to Maestro.
-Preserve Argus's existing uncommitted work.
+The user approved one new bounded check on 2026-11-29. At reviewed `67eb727`, it made **one local call / one hosted request**; hosted search returned **HTTP 402** before receipt/capture. The run stopped partial, saved no source, made no retry and released every reservation. The exact account/service condition is not established by the numeric status. The authorized hosted allowance is spent; another attempt requires resolved provider access and new bounded authorization. The original workspace was read-only; the retained isolated ledger accounts for the test's hosted attempt.
 
-## Next actions and bounds
+Receipt: `%TEMP%/maestro-pr59-live-mfvzqaf_/report.json`. The independently reviewed private diagnostic harness and 14 diagnostic / seven recovery checks are at `%TEMP%/maestro-pr59-diagnostic-harness-20261129-f0bb81caae9a4ce19782e48786b59537/`. It pins the earlier live-tested head, so inspect/re-pin deliberately before any future authorized run. Do not replay it by default. Preserve prior unknown/recovery receipts unchanged.
 
-1. Finish #43 review and obtain merge approval. Refresh its branch against main.
-2. Finish #29 with the existing journal/store/provider services. Preserve four
-   model calls, 120 seconds, one hosted search/run and the shared daily cap.
-   Protect reassessment plus writing/review capacity at actual dispatch. Capture
-   survives answer failure; failed/disabled saving has no invented capture IDs.
-3. Verify acquired content beyond character 1,200 and a repeat that reuses its
-   exact saved version without another hosted request. Live verification remains
-   a separate bounded acceptance step after fixture checks and review.
-4. Continue #30 bounded correction, #38 routing/caller migration, then #31 code
-   retirement. Calculations #52, graphs and full-page/PDF acquisition remain later.
+The user previously waived new GitHub/Copilot requests because its budget is exhausted. Retain independent local review and human merge approval. No merge or default cutover is authorized. The [routing-branch handoff](https://github.com/erikmalm/maestro/blob/feat/reviewed-chat-routing/docs/HANDOFF.md) records the newer correction/routing trials and independent candidates.
 
-The user approved up to seven calls/180 cumulative seconds for #30, with unchanged
-token/spending limits and one hosted search. #29 retains four calls/120 seconds.
+## Next steps
 
-Current/refresh claims still require independent origin verification; a newly
-retrieved provider snippet cannot bypass that policy. Keep source pins, dates,
-privacy and credential fences. Do not migrate or seed personal storage. The
-intermittent Windows shutdown issue remains tracked separately in #56.
+1. Bounded live capture and exact saved-source reuse acceptance passed above. Preserve the earlier failed sample and reviewed code/test records; human merge approval remains required. This result authorizes no further live trial or retry.
+2. After #59 meets its gates and the user approves its merge, retarget/refresh #60 to main; follow with #69 (including merged #70), then UI #61; #60 already includes merged #64. Preserve the recorded correction results and calculation-category limitation. Refresh the dependent stack bottom-up; every merge still needs human approval.
+3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
-## Working locations
+## Working bounds
+
+Reuse existing services; no new dependency, datastore or generic engine. Current/refresh claims still require independent origin verification. Preserve source versions, private memory and history; no personal migration or deployment. Graphs, calculations #52, full-page/PDF capture and financial actions are outside this milestone.
+
+Argus at `C:\GitHub\argus` was inspected read-only. It owns market/financial/portfolio records; future integration should consume its API. Preserve its uncommitted work.
 
 | Checkout | Purpose |
 | --- | --- |
-| `C:\GitHub\maestro` | Synced main at `63979fc` |
-| `C:\GitHub\maestro-bounded-source-content` | Preserved reviewed #57 branch |
-| `C:\GitHub\maestro-evidence-search` | #43 candidate and pilot instructions |
-| `C:\GitHub\maestro-targeted-research-acquisition` | #29 implementation |
+| `C:\GitHub\maestro` | Synced main |
+| `C:\GitHub\maestro-targeted-research-acquisition` | PR #59 |
+| `C:\GitHub\maestro-review-triage` | PR #60 |
 
-Use the project's pinned `.venv` for backend checks. Browser suites use port 8777;
-coordinate runs across worktrees and never stop another user's preview to free it.
+Other worktrees remain preserved; use `git worktree list` to locate them. Use the pinned `.venv` for backend checks. Browser suites share port 8777: coordinate runs and never stop another user's preview. The native shutdown fix is delivered by #62; preserve its lifecycle/security regression checks.
