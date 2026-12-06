@@ -435,7 +435,7 @@ class ResearchStore:
         from backend.research_stages import _states, safe_stage_content
         workspace, provider = _states(db)
         workspace = json.loads(db.execute("SELECT value FROM workspace WHERE id=1").fetchone()[0])
-        safe_stage_content([run["request"], reply, memory_ids], {"protocol": "ollama"})
+        safe_stage_content([run["request"], reply, memory_ids], provider["config"])
         if not self._chat_exists(db, run["chat_id"]):
             raise ValueError("The originating conversation is unavailable.")
         usage = self._chat_usage(db, run["id"])

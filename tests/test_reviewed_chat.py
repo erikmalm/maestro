@@ -469,6 +469,39 @@ class ReviewedChatTests(unittest.TestCase):
             size = len(json.dumps(state).encode("utf-8"))
             state["synthetic_padding"] = "x" * (MAX_PROVIDER_STATE_BYTES - size - room)
 
+    def test_provider_switch_withholds_terminal_publication_containing_current_remote_key(self):
+        marker = "synthetic-reviewed-remote-key"
+        endpoint = "https://synthetic.invalid/v1"
+        self.archive.keys[endpoint] = marker
+        with backend.workspace_transaction() as state:
+            state.setdefault("work_config", {}).update(enabled=True, idle_seconds=3600)
+        original = deepcopy(backend.selected_chat(backend.read_workspace(), self.chat_id))
+
+        def switch_provider(payload):
+            config = {**self.requirements.config, "protocol": "responses", "base_url": endpoint,
+                      "model": "synthetic-remote-model", "orchestrator_model": "", "chat_routing": "direct"}
+            response = self.client.put("/api/provider", headers=self.headers,
+                                       json={"config": config, "api_key": "", "persist": False})
+            self.assertEqual(response.status_code, 200, response.text)
+        self.route_hook = switch_provider
+        admitted = self.post(text="Explain " + marker + ".")
+        run = backend.research_store().get(admitted["run"]["id"])
+        self.assertEqual(run["state"], "failed")
+        self.assertFalse(run["chat_route"]["published"])
+        self.assertIn("chat_withheld", [event["kind"] for event in run["events"]])
+        self.assertEqual(backend.selected_chat(backend.read_workspace(), self.chat_id), original)
+        response = self.client.get("/api/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn(marker, response.text)
+        with closing(sqlite3.connect(backend.DATABASE)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_checkpoints WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_jobs WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+        self.assert_usage(run, 1)
+        ledger = backend.provider().read_state()["ledger"]
+        self.assertEqual([(entry["status"], entry["input_tokens"], entry["output_tokens"]) for entry in ledger], [("settled", 41, 7)])
+        backend.execute_research_run(run["id"])
+        self.assertEqual([kind for kind, _ in self.calls], ["route"])
+
     def test_oversized_publication_keeps_known_usage_without_exchange_or_reflection_orphans(self):
         with backend.workspace_transaction() as state:
             state.setdefault("work_config", {}).update(enabled=True, idle_seconds=3600)

@@ -1,6 +1,6 @@
 # Maestro development plan
 
-Checkpoint: 2026-12-04. Main `ffe8613` includes user-merged #62/#63; #64 is merged into #60, not main. The former broad #61 is split into an owned reviewed-chat backend/API foundation, the existing #61 Workspace UI, and a sibling routing-validation PR. The split fixes the five self-review gaps while keeping schemas, validators, graders, prompts and rollout defaults unchanged. See [the handoff](docs/HANDOFF.md) for exact heads, validation and preserved evidence.
+Checkpoint: 2026-12-06. Main `ffe8613` includes user-merged #62/#63; #64 is merged into #60, not main. The user approved validation #70 into API foundation #69 as `409b2b6`, with the exact reviewed/tested 1,039-backend tree. #69 remains on #60, while UI-only #61 is refreshed against #69 `4e47030` before its next separately approved merge. No model/schema/validator/grader/default change or live call follows from consolidation. See [the handoff](docs/HANDOFF.md) for current heads, checks and preserved evidence.
 
 Routing remains **6/10**, all **41/41 local attempts** are spent, and hosted HTTP 402 plus #59's successful acquisition/exact-reuse check remain unresolved. No further provider call or merge is authorized. The user waived new Copilot requests; independent local review and human merge approval remain required. The existing #29 -> #30 -> #38 -> #31 delivery sequence remains in force. Older checkpoints below are historical.
 
