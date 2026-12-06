@@ -1,8 +1,15 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-04, Europe/Stockholm. PR #64 retained-trial parent refresh after the user merged #62/#63; check live GitHub before acting and follow `AGENTS.md`.
+Checkpoint: 2026-12-06, Europe/Stockholm. PR #60 refreshed against delivered main after PR #59; check live GitHub and follow `AGENTS.md`.
 
-## Current increment
+## Current increment: refresh PR #60 onto delivered main
+
+- Outcome: normally merge main `f959f3f2cc0f87f749d6d8db5083818f811e020d` into PR #60 from `f46e41b7bb0e299a3f7aecdfd80958ac558e51b8`, preserving its correction implementation and merged #64 retained-trial tooling. The merge base is `154b7a8`; incoming main changes only this handoff. Resolution preserves **every non-HANDOFF blob** from `f46e41b`: application, frontend, schemas/validators/graders/corpus, runners/tests, instructions and dependency/lock files. Refresh production/runner/tests **+0/-0**; documentation only, with no new abstraction, dependency or datastore.
+- #59 is delivered on main as user-approved merge `3c96a9c`, and issue #29 is completed. Its bounded hosted capture and exact saved-source reuse acceptance pass: the genuine saved-only answer used an original exact pin, all three versions stayed unchanged, four calls/15,610 tokens/29.432 whole seconds and zero hosted/acquisition/account requests, all accounting settled with zero holds. Private receipts and exact hashes are in the [delivered main handoff](https://github.com/erikmalm/maestro/blob/f959f3f2cc0f87f749d6d8db5083818f811e020d/docs/HANDOFF.md). The earlier failed repeat remains undiagnosed; no new live trial is part of this refresh.
+- #60 retains **seven calls/180 cumulative seconds** for newly captured answer policies; existing runs keep their captured policies, with token/spending caps and one hosted search unchanged. It permits one justified writing/evidence-gap correction only; ambiguous/mixed findings, calculations, repeated queries, unchanged targeted rows and inadequate finishing capacity stop. Hybrid wrong-unit rewrite/review evidence remains finite; isolated reviewer triage remains **3/4**, with its calculation miss contained by application policy. No improved classification or fully real seven-call pipeline is claimed.
+- Source identity preserves the recorded **980 backend tests**, **30 focused retained-runner checks**, and unchanged **128-browser/build** and visual baselines. Both retained-trial runners remain at the initial four-call/120-second measurement with correction disabled, original workspaces/ledgers retained and allowlisted scalar recovery metadata. The 19 continuation regression checks pass (9.799s) in the pinned project environment using synthetic transports. Independent resolved-source and prose review is clear; the final reviewed merge commit is recorded in the PR description. Unchanged-source broad/UI reruns are unnecessary. No live model/search/account call, recovery/restart, rollout, caller retirement or PR merge is authorized. Routing remains **6/10**, with its separate **41/41** allowance spent. The user retained independent self-review instead of another Copilot request; each future merge still needs human approval.
+
+## Historical December 4 retained-trial refresh
 
 - Outcome: integrate refreshed #60 `09bc6aec9524ca2a296fe842b0f32763d9d2aa8f` into PR #64, including #59 `154b7a8` and delivered main `ffe8613`, while preserving the reviewed retained-trial implementation. Only this handoff conflicted; source/tests combine cleanly. Independent correctness/simplicity merged-head review is clear at tested merge `e8d33771463c87f38cc26d6ae7c5051d8c87dfd7`; subsequent changes record validation only. Manual resolution adds no application/runner/test lines, abstraction, dependency or datastore.
 - Acceptance: preserve workspaces and an exclusive incomplete report before setup; retain original ledgers after unknown completion and setup/readback failures; stop later cases without replay; export only allowlisted scalar recovery metadata, never configuration/prompts/keys/payloads; distinguish actual and synthetic counts. Both runners keep the initial **four-call/120-second** measurement with continuation disabled, independently of #60's production seven-call/180-second policy. Accepted and rejected initial answers must both stop within four counted inference requests in synthetic regressions.
@@ -12,7 +19,7 @@ Checkpoint: 2026-12-04, Europe/Stockholm. PR #64 retained-trial parent refresh a
 
 ## Delivered on main
 
-- Main is `ffe861302b5b75d234ccc72f21c87b8d534391be`: #62/#63 are delivered alongside bounded capture/storage, searchable Evidence and the bare-recency historical-period guard. Public Research remains saved-evidence-only. This branch's explicit acquisition remains default-off.
+- Main includes approved PR #59 merge `3c96a9c` and handoff checkpoint `f959f3f`, alongside #62/#63, bounded capture/storage, searchable Evidence and the historical-period guard. Research remains saved-only by default with an explicit one-search acquisition option; ordinary Send and rollout/model defaults remain unchanged.
 - Accepted supplied source text is bounded at 256 KiB. Logical archive/private-index file sizes are distinguished from unmeasured allocation/cloud storage. Keep #36/#20 open for remaining acceptance; legacy chat retains its excerpt clipping.
 
 ## Historical PR #64 readiness (December 2)
@@ -31,7 +38,7 @@ Checkpoint: 2026-12-04, Europe/Stockholm. PR #64 retained-trial parent refresh a
 
 - **PR #60 / #30**, `feat/research-review-triage`, stacked on #59: one justified rewrite or evidence-gap correction in the original run. New answers capture the approved **7 calls / 180 cumulative seconds**; token/spend caps and one hosted search stay unchanged. Old runs retain captured policies; #29 alone keeps 4 calls/120 seconds. The targeted-row no-progress finding is fixed locally: accepted-row paraphrases cannot replace an unchanged rejection. All **70 focused checks**, **39 combined acquisition/correction checks** and independent integration review pass. Final broad validation, fresh GitHub review and real-model triage measurement remain; no improved model classification is yet claimed.
 
-## Live acceptance checkpoint
+## Historical November 29 live acceptance checkpoint
 
 The user approved one new bounded check on 2026-11-29. At reviewed `67eb727`, it made **one local call / one hosted request**; hosted search returned **HTTP 402** before receipt/capture. The run stopped partial, saved no source, made no retry and released every reservation. The exact account/service condition is not established by the numeric status. The authorized hosted allowance is spent; another attempt requires resolved provider access and new bounded authorization. The original workspace was read-only; the retained isolated ledger accounts for the test's hosted attempt.
 
@@ -41,8 +48,8 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. Resolve hosted access after HTTP 402; with a new bounded authorization, demonstrate one acquisition plus repeat reuse of the exact saved pins. Obtain user merge approval only when ready.
-2. This refresh prepares #64 on current #60 while provider access is unresolved. Merge order remains #59 -> #60 -> #64 -> #61, with each parent acceptance gate and separate human approval retained. Refresh #61 and its quality-runner children independently; do not merge them through this review.
+1. Finish this main refresh and its independent review; obtain separate human approval before merging #60. PR #59's live capture/exact reuse gate is already accepted and delivered; preserve all earlier receipts.
+2. #60 already includes merged #64. After its separate approved delivery, refresh #69 (including merged #70/#66/#67), then UI #61. Each candidate retains independent review/acceptance and separate human merge approval; no other branch is changed by this refresh.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
 ## Working bounds
