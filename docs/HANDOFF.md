@@ -1,8 +1,13 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-06, Europe/Stockholm. User-approved #70-to-#69 merge and planned UI parent refresh; check live GitHub and follow `AGENTS.md`.
+Checkpoint: 2026-12-06, Europe/Stockholm. Provider access retry completed; exact reuse/routing still gate delivery. Check live GitHub and follow `AGENTS.md`.
 
-## Current increment: #70 merged; #61 refreshed on #69
+## December 6 provider retry: access restored, reuse still held
+
+- After user subscription signup/authorization, unchanged #59 `154b7a8` made one hosted request with **HTTP 200** and accepted its first answer, durably saving three sources with verified exact pins/body hashes, including content beyond 1,200 characters. The saved-only repeat failed requirements extraction after one local call, before evidence lookup; it made zero hosted calls. Total **five local calls / 18,094 tokens / 43.914 accounted run seconds**, one hosted request, all accounting settled/zero holds, no retry. **Successful exact saved-source reuse is still unverified.** Routing remains **6/10** with its **41/41** allowance spent. **Keep #61 -> #69 and downstream delivery on hold.** Current UI code review clearance does not clear these acceptance gates.
+- Account before/after reads report **USD 0.008 used  / USD 59.992 remaining** from the user's USD 60 included-credit ceiling, for the provider period December 6 -> January 6 (09:32:29 Stockholm). Local weights were verified; local API charge USD 0, hardware/electricity unmeasured. Private monthly tracking is `C:\Users\malme\AppData\Local\Maestro\handoff-evidence\2026-12-06-ollama-cost-check-71e4\COST_LEDGER.json`. Full receipts, preservation hashes and bounds are in the [acquisition handoff](https://github.com/erikmalm/maestro/blob/feat/targeted-research-acquisition/docs/HANDOFF.md). This is separately authorized PR #59 verification, not a reopened routing allowance or profile/default adoption. Repository production/runner/tests **+0/-0**; docs only. No PR merge ran; each further merge still needs human approval.
+
+## Earlier December 6 UI checkpoint: #70 merged; #61 refreshed on #69
 
 - Outcome: user-approved #70 head `e8fb0e4` merged into #69 as `409b2b6709f7c43eb5376b95e2bab5488b6d4b4b`, with parents `a99d7ad`/`e8fb0e4` and exact reviewed/tested tree `e64cbca8c1e7df94eef1d05270185a9bb2dcd1bc`. Independent post-merge audit is clear; subsequent #69 `4e47030` changes only its handoff. #70 is closed/merged; #69 remains an open draft on #60 `f46e41b`. Main stays `ffe8613`.
 - This #61 refresh incorporates current #69 while retaining the exact reviewed UI source/specs `c668c52`. Merge conflicts are resolved by keeping all backend, quality tooling/corpus/grader and API-contract assets exactly equal to #69, with only the nine reviewed UI/spec files and this documentation overlaid. No new implementation or abstraction is introduced: new production/runner/tests **+0/-0**; parent-relative UI remains **+235/-42**, browser tests **+605/-14**, docs separate. Original branches/worktrees/merge history and evidence remain preserved.
