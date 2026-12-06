@@ -1,8 +1,15 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-06, Europe/Stockholm. User-approved #70 consolidation into #69; check live GitHub and follow `AGENTS.md`.
+Checkpoint: 2026-12-06, Europe/Stockholm. PR #69 refresh after delivered #60/#59; check live GitHub and follow `AGENTS.md`.
 
-## Current increment: #70 merged into #69
+## Current increment: refresh #69 against delivered main
+
+- Outcome: normally merge resulting main `ad000eb0b752b7b815534c8b5ad299a871d33fd4` into #69 from `4e470307dc152163b20e81f70608717c5a4f9c62`. The merge base is `f46e41b`; incoming main changes only HANDOFF. Conflict resolution preserves **every non-HANDOFF blob** from `4e47030`: API/typed contract, application, validation runners, frozen schemas/validators/graders/corpus/prompts, tests, instructions, dependencies and lock files. Refresh production/runner/tests **+0/-0**; no new abstraction, dependency or datastore.
+- Main delivered #59 as `3c96a9c` and #60 as `35206dc`, with issues #29/#30 completed. #59's genuine hosted capture and exact saved-source reuse pass; the earlier failed reply remains undiagnosed. #30's completed bounded behavior acceptance is covered by 19 continuation checks plus the recorded 980-backend/30-runner/128-browser/build baseline: zero-search writing fixes, useful target/evidence progress with finishing protection, and safe no-progress/exhaustion/cancellation/uncertainty stops. Seven-call/180-second policies apply to new answers only; old runs retain captured limits. Hybrid wrong-unit acceptance and **3/4** triage remain finite limitations, not broad reliability or a fully real seven-call pipeline. Exact delivery records are in the [main handoff](https://github.com/erikmalm/maestro/blob/ad000eb0b752b7b815534c8b5ad299a871d33fd4/docs/HANDOFF.md).
+- #69 retains its reviewed opt-in routing/direct/clarification/Research API and consolidated #70 validation (including #66/#67). Initial assessment is memory-free; recalled memory IDs/revisions, current-provider credential publication, atomic bounded storage and owned once-only accounting remain fenced. Validation keeps strict transport/counting, original evidence/ledgers, thinking/completion metadata and conservative restriction/unknown stops. Ordinary Send, model/profile defaults and caller behavior stay unchanged; UI remains separate in #61. Source identity preserves the **1,039 combined backend tests (272.336s)** baseline and prior independent source reviews; no broad/UI rerun is needed. All **59 focused API/validation checks pass (50.843s)** in the pinned project environment using synthetic transports. Independent implementation/integration/prose review is clear; the final reviewed refresh commit is recorded in the PR description.
+- Routing remains **6/10**, with its separate **41/41** allowance spent. No live model/search/account request, recovery/restart, default cutover, caller migration or retirement ran. #69 remains an open draft and requires a **separate human merge decision**; after that, refresh/review UI #61 against the updated API parent. Resolve #38's routing gate before default cutover/migration, and complete #31's removal-only cleanup after migration passes. The user retained independent self-review instead of another Copilot request. No #69 or other additional PR merge is authorized by this refresh.
+
+## Historical #70 consolidation into #69
 
 - Outcome: the user explicitly approved #70 into #69. GitHub merged reviewed head `e8fb0e46e0c0b89cacfafb790938591a9408b9ff` as `409b2b6709f7c43eb5376b95e2bab5488b6d4b4b` into `feat/owned-reviewed-chat-api`. #70 is closed/merged and retains prior approved #67-to-#66 `a243473` and #66-to-#70 `afa5c966`. #69 remains an open draft targeting #60 `f46e41b`; main stays `ffe8613`. UI-only #61 requires its planned refresh against this parent before merging.
 - Verification: the merge has parents `a99d7ad` and approved `e8fb0e4`; its exact tree `e64cbca8c1e7df94eef1d05270185a9bb2dcd1bc` equals the reviewed/tested #70 tree. Independent post-merge ancestry/scope audit is clear; reviewed source remains in history. Existing **1,039 combined backend tests (272.336s)** and clear repeated head-specific independent reviews apply without another unchanged-source run. Parent API baseline remains 91 focused/1,016 backend checks; routing baseline remains 32 focused/1,038 backend checks, plus seven routing and four additional credential-rotation fake-transport probes. Subsequent changes only record this handoff.
@@ -12,7 +19,7 @@ Checkpoint: 2026-12-06, Europe/Stockholm. User-approved #70 consolidation into #
 
 ## Delivered on main
 
-- Main is `ffe861302b5b75d234ccc72f21c87b8d534391be`: #62/#63 are delivered alongside bounded capture/storage, searchable Evidence and the bare-recency historical-period guard. Public Research remains saved-evidence-only. This branch's explicit acquisition remains default-off.
+- Main includes approved #59 targeted acquisition `3c96a9c` and #60 bounded correction/retained tooling `35206dc`, followed by delivery checkpoint `ad000eb`. Research remains saved-only by default with an explicit one-search option; new answer policies are seven calls/180 seconds and old runs keep captured limits. Ordinary Send and routing/model defaults remain unchanged.
 - Accepted supplied source text is bounded at 256 KiB. Logical archive/private-index file sizes are distinguished from unmeasured allocation/cloud storage. Keep #36/#20 open for remaining acceptance; legacy chat retains its excerpt clipping.
 
 ## Historical PR #64 readiness (December 2)
@@ -31,7 +38,7 @@ Checkpoint: 2026-12-06, Europe/Stockholm. User-approved #70 consolidation into #
 
 - **PR #60 / #30**, `feat/research-review-triage`, stacked on #59: one justified rewrite or evidence-gap correction in the original run. New answers capture the approved **7 calls / 180 cumulative seconds**; token/spend caps and one hosted search stay unchanged. Old runs retain captured policies; #29 alone keeps 4 calls/120 seconds. The targeted-row no-progress finding is fixed locally: accepted-row paraphrases cannot replace an unchanged rejection. All **70 focused checks**, **39 combined acquisition/correction checks** and independent integration review pass. Final broad validation, fresh GitHub review and real-model triage measurement remain; no improved model classification is yet claimed.
 
-## Live acceptance checkpoint
+## Historical November 29 live acceptance checkpoint
 
 The user approved one new bounded check on 2026-11-29. At reviewed `67eb727`, it made **one local call / one hosted request**; hosted search returned **HTTP 402** before receipt/capture. The run stopped partial, saved no source, made no retry and released every reservation. The exact account/service condition is not established by the numeric status. The authorized hosted allowance is spent; another attempt requires resolved provider access and new bounded authorization. The original workspace was read-only; the retained isolated ledger accounts for the test's hosted attempt.
 
@@ -41,8 +48,8 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. Resolve hosted access after HTTP 402; with a new bounded authorization, demonstrate one acquisition plus repeat reuse of the exact saved pins. Obtain user merge approval only when ready.
-2. #64 is already merged into #60. The proposed sequence is #59 -> #60 -> backend/API foundation, followed by its separate UI #61 and validation-tooling children. #66 follows validation and #67 follows #66; the validation child absorbs #68. Each parent acceptance gate and separate human approval remain required.
+1. The #69 main refresh and independent verification/review are complete; make its separate human merge decision before any #69 merge. #59/#60 and their bounded acceptance are already delivered; preserve previous failed and accepted receipts.
+2. #69 already includes #70/#66/#67, while #64 is delivered with #60. After #69's separate merge decision, refresh/review UI #61 against the updated API parent. Resolve #38's routing gate before default cutover/caller migration, then perform #31 removal-only cleanup after migration passes.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
 ## Working bounds
