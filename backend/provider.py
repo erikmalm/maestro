@@ -102,7 +102,7 @@ def _settle_research_accounting(database, state, db, pending):
         pending.stage, pending.request_id, db=db, input_tokens=pending.input_tokens,
         output_tokens=pending.output_tokens,
         outcome="uncertain" if pending.uncertain and not pending.usage_known else "failed",
-        dispatched=pending.dispatched)
+        dispatched=pending.dispatched, usage_known=pending.usage_known or not pending.dispatched)
 
 
 def commit_chat_exchange(workspace, db, chat_id, text, reply, *, model, cost, input_tokens, output_tokens,

@@ -928,6 +928,7 @@ def execute_requirements(run, token, store):
 
 def execute_chat_route(run, token, store):
     from backend.chat_routing import SCHEMA, INSTRUCTIONS, MESSAGE, validate_route, DIRECT_SCHEMA, DIRECT_INSTRUCTIONS, validate_direct
+    operation_secrets = ()
     try:
         operation_secrets = source_secrets()
         with provider().transaction(with_db=True) as (state, db):
@@ -938,7 +939,8 @@ def execute_chat_route(run, token, store):
                         + ". Server timezone: " + TIMEZONE.key + ".")
         provider().generate_research_stage(stage, instructions, [{"role": "user", "content": MESSAGE}],
             max_output_tokens=4096, output_validator=validate_route)
-        if not store.finish_chat_stage(run["id"], token, stage, secrets=(*operation_secrets, *source_secrets())):
+        operation_secrets = (*operation_secrets, *source_secrets())
+        if not store.finish_chat_stage(run["id"], token, stage, secrets=operation_secrets):
             return
         current = store.get(run["id"])
         if current["state"] == "running" and current["chat_route"]["decision"] == "direct":
@@ -948,10 +950,10 @@ def execute_chat_route(run, token, store):
                     permitted_actions=["reply_directly"], seconds=min(90, max(1, int(current["budget"]["remaining"]["seconds"]))), db=db)
             result = provider().generate_research_stage(stage, DIRECT_INSTRUCTIONS, [{"role": "user", "content": "Return the direct reply."}],
                 max_output_tokens=4096, output_validator=validate_direct, private_direct=True)
-            store.finish_chat_stage(run["id"], token, stage, memory_ids=result["memory_ids"],
-                                    secrets=(*operation_secrets, *source_secrets()))
+            operation_secrets = (*operation_secrets, *source_secrets())
+            store.finish_chat_stage(run["id"], token, stage, memory_ids=result["memory_ids"], secrets=operation_secrets)
     except Exception:
-        store.fail(run["id"], token, "requirements_failed")
+        store.fail(run["id"], token, "requirements_failed", secrets=operation_secrets)
 
 
 def _review_packet(review):

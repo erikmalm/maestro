@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from backend import app as backend
 from backend.memory import MemoryStore
-from backend.provider import LocalUncertain
+from backend.provider import LocalUncertain, ProviderFailure
 from backend.research import MAX_PROVIDER_STATE_BYTES
 from backend.web_search import ENDPOINT, WebSearch
 from tests import test_research_final_review_api as finals
@@ -448,6 +448,57 @@ class ReviewedChatTests(unittest.TestCase):
         self.assertEqual((message["id"], message["text"]), (snapshots[0]["id"], snapshots[0]["text"]))
         self.assertEqual(len(self.calls), 2)
 
+    def test_cancelled_dispatched_rejection_keeps_missing_usage_unknown(self):
+        snapshots = []
+
+        def reject(payload):
+            store, run_id, _ = self.current()
+            store.cancel(run_id)
+            snapshots.append(deepcopy(self.messages()[-1]))
+            raise ProviderFailure("Synthetic HTTP 400 without token usage.", False)
+
+        self.direct_hook = reject
+        run = self.submit()
+        message = self.messages()[-1]
+        self.assertEqual(message["usage_status"], "unknown")
+        self.assertIsNone(message["input_tokens"])
+        self.assertIsNone(message["output_tokens"])
+        self.assertEqual(run["state"], "cancelled")
+        self.assertEqual(snapshots[0]["usage_status"], "pending")
+        self.assertEqual((message["id"], message["text"]), (snapshots[0]["id"], snapshots[0]["text"]))
+        self.assertEqual(len(self.messages()), 2)
+        ledger = backend.provider().read_state()["ledger"]
+        self.assertEqual([(entry["status"], entry["model_calls"]) for entry in ledger], [("settled", 1), ("failed", 1)])
+        with closing(sqlite3.connect(backend.DATABASE)) as db:
+            self.assertEqual(backend.research_store()._chat_usage(db, run["id"])["usage_status"], "unknown")
+        self.assert_usage(run, 2)
+        self.assertEqual(backend.provider().reconcile_research(), 0)
+        backend.execute_research_run(run["id"])
+        self.assertEqual(self.messages()[-1], message)
+        self.assertEqual([kind for kind, _ in self.calls], ["route", "direct"])
+
+    def test_cancelled_undispatched_rejection_keeps_known_route_usage(self):
+        def reject_before_dispatch(config, path, payload, deadline):
+            if path == "/api/show":
+                with closing(sqlite3.connect(backend.DATABASE)) as db:
+                    direct = db.execute("SELECT 1 FROM research_stages WHERE kind='direct' AND state='reserved'").fetchone()
+                if direct:
+                    store, run_id, _ = self.current()
+                    store.cancel(run_id)
+                    raise ProviderFailure("Synthetic model check rejected before dispatch.", False)
+            return self.inference(config, path, payload, deadline)
+
+        with patch("backend.provider.background_network", side_effect=reject_before_dispatch):
+            run = self.submit()
+        message = self.messages()[-1]
+        self.assertEqual(run["state"], "cancelled")
+        self.assertEqual(message["usage_status"], "known")
+        self.assertEqual((message["input_tokens"], message["output_tokens"]), (41, 7))
+        self.assertEqual([kind for kind, _ in self.calls], ["route"])
+        ledger = backend.provider().read_state()["ledger"]
+        self.assertEqual([(entry["status"], entry["model_calls"]) for entry in ledger], [("settled", 1), ("failed", 0)])
+        self.assert_usage(run, 1)
+
     def test_workspace_growth_after_cancellation_cannot_block_known_accounting(self):
         def cancel_and_grow(payload):
             store, run_id, _ = self.current()
@@ -520,6 +571,49 @@ class ReviewedChatTests(unittest.TestCase):
         self.assertTrue(all(entry["status"] == "settled" for entry in backend.provider().read_state()["ledger"]))
         self.assertFalse(self.post(payload)["created"])
         self.assertEqual(len(self.calls), 2)
+
+    def assert_normalized_title_withheld(self, *, rotate=False):
+        from backend.provider import commit_chat_exchange
+
+        marker = "synthetic publication key"
+        self.archive.keys[ENDPOINT] = marker
+        with backend.workspace_transaction() as state:
+            state.setdefault("work_config", {}).update(enabled=True, idle_seconds=3600)
+        original = deepcopy(backend.selected_chat(backend.read_workspace(), self.chat_id))
+        payload = self.payload(text="synthetic\npublication\tkey")
+
+        def commit_and_rotate(*args, **kwargs):
+            result = commit_chat_exchange(*args, **kwargs)
+            if rotate:
+                self.archive.keys[ENDPOINT] = "synthetic replacement publication key"
+            return result
+
+        with patch("backend.provider.commit_chat_exchange", side_effect=commit_and_rotate):
+            admitted = self.post(payload)
+        run = self.requirements.get(admitted["run"]["id"])
+        self.assertEqual(run["state"], "failed")
+        self.assertFalse(run["chat_route"]["published"])
+        self.assertIn("chat_withheld", [event["kind"] for event in run["events"]])
+        self.assertEqual(backend.selected_chat(backend.read_workspace(), self.chat_id), original)
+        response = self.client.get("/api/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn(marker, response.text)
+        with closing(sqlite3.connect(backend.DATABASE)) as db:
+            saved = db.execute("SELECT value FROM workspace WHERE id=1").fetchone()[0]
+            self.assertNotIn(marker, saved)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_checkpoints WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_jobs WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+        self.assert_usage(run, 2)
+        self.assertTrue(all(entry["status"] == "settled" for entry in backend.provider().read_state()["ledger"]))
+        self.assertFalse(self.post(payload)["created"])
+        backend.execute_research_run(run["id"])
+        self.assertEqual([kind for kind, _ in self.calls], ["route", "direct"])
+
+    def test_normalized_title_cannot_publish_credentials_or_reflection_side_effects(self):
+        self.assert_normalized_title_withheld()
+
+    def test_normalized_title_keeps_observed_credentials_screened_during_rotation(self):
+        self.assert_normalized_title_withheld(rotate=True)
 
     def test_bounded_publication_remains_answered_and_readable_near_workspace_limit(self):
         self.direct_hook = lambda payload: self.leave_workspace_room(4096)
