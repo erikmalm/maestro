@@ -1,8 +1,18 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-08, Europe/Stockholm. PR #69 Copilot privacy/accounting findings addressed; check live GitHub and follow `AGENTS.md`.
+Checkpoint: 2026-12-08, Europe/Stockholm. PR #69 Research terminal-publication follow-up fixed; check live GitHub and follow `AGENTS.md`.
 
-## Current increment: derived-title privacy and missing usage
+## Current increment: Research outcome privacy
+
+- Fresh Copilot finding `4844139379` at `d6969aa` is valid: Research finishers and failure handlers dropped retained credential snapshots before terminal publication. The earlier direct-path fix and 1,045-test pass did not establish this Research boundary. The exact final nine Research regressions run against a verified disposable copy of `d6969aa` produce **eight failures, zero errors**, with the manual-title control passing.
+- Reviewed source **`3c68646a4b0636594cea208d679989f9cfcf6961`**, tree `7b88bb868e0e5f3b56fb3b2d216584e5ef4c2825`, forwards already available snapshots through all seven Research-finisher terminal branches and four executor failure paths. Pre/post snapshots survive finalization errors; no credentials are persisted.
+- Outcome-only publication now supplies the fixed first-chat title **Reviewed request** through the existing exchange helper. This removes request normalization at terminal pointers, including earlier-stage rotation, rewriting, independent cancellation and recovery where a worker-local snapshot cannot reach the publisher. Existing post-title screening/savepoint/size checks remain. Ordinary chat, successful direct/clarification titles and manual titles keep their existing behavior. No shared secret pool, registry or datastore is added.
+- Nine new fake-provider Research controls cover accepted completion, earlier evidence rotation, evidence/writer/reviewer rejection, malformed review with known usage, a real bounded rewrite, actual cancellation API and manual-title preservation. Updated unsafe-direct controls prove the rejected model exchange/reflection work rolls back, followed by only the safe generic-title result pointer: two messages, reflection-ineligible user, one checkpoint bound to that actual user, zero reflection jobs, no credential in SQLite/API, settled accounting and no replay.
+- Fresh verification: **130 affected API/Research/continuation checks pass (40.012s)** and **all 1,054 backend tests pass (254.567s)** on the exact final source. Fresh independent correctness/simplicity review clears the exact source. Increment from `d6969aa`: application **+28/-20**, tests **+104/-5**, runner/UI **+0/-0**; handoff separate. Frozen inputs, schemas, validators, graders, profiles, limits and rollout defaults remain unchanged; no fresh browser/build claim.
+- Private final-regression red/green receipts, verified source pins and independent review: `%LOCALAPPDATA%/Maestro/handoff-evidence/2026-12-08-pr69-research-terminal-d6969aa/manifest.json`. Earlier evidence remains unchanged.
+- No live model/search/source/account request, provider API cost, merge or #61 refresh. #69 remains open/ready for a separate human merge decision; the Copilot-request waiver remains in effect. Routing #38 stays **6/10**, with **41/41** attempts spent; default cutover/caller migration and #31 remain gated.
+
+## Historical earlier December 8 title/accounting fix
 
 - Both December 6 Copilot findings at `8473108` are reproduced before fixes: a whitespace-normalized first-chat title could store a synthetic credential, and cancelled/dispatched definitive rejection without a token receipt could publish route-only totals as known. The undispatched known-zero control already passed. Reviewed source commit **`e56f751af523d2800ccdabd31d1cf69034b6a227`**, tree `9fd7cfcdb47ecb79558373ab7c085ec3d3a17f69`, addresses both.
 - The derived title is screened inside the existing publication savepoint. Rejection rolls back the exchange, title and reflection side effects while retaining settled usage. Existing in-memory credential snapshots now reach primary publication and terminal fallback; the extra full-API rotation regression reproduced fallback publication before this forwarding fix and now withholds both attempts. Credentials are not persisted by the fix.
@@ -66,7 +76,7 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. The Copilot privacy/accounting findings are fixed, verified and independently reviewed at `e56f751`; the constrained-stop fix `398a44f` remains intact. Obtain a separate human merge decision for the updated #69 head. No merge or additional live trial is authorized by these fixes. #59/#60 and their bounded acceptance are already delivered; preserve previous failed and accepted receipts.
+1. Research outcome privacy is fixed, verified and independently reviewed at `3c68646`; the earlier title/accounting and constrained-stop fixes remain intact. Obtain a separate human merge decision for the updated #69 head. No merge or additional live trial is authorized by these fixes. #59/#60 and their bounded acceptance are already delivered; preserve previous failed and accepted receipts.
 2. #69 already includes #70/#66/#67, while #64 is delivered with #60. After #69's separate merge decision, refresh/review UI #61 against the updated API parent. Resolve #38's routing gate before default cutover/caller migration, then perform #31 removal-only cleanup after migration passes.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
