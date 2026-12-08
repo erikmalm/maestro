@@ -1,8 +1,18 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-06, Europe/Stockholm. PR #69 constrained-routing trial stop gap fixed and reviewed; check live GitHub and follow `AGENTS.md`.
+Checkpoint: 2026-12-08, Europe/Stockholm. PR #69 Copilot privacy/accounting findings addressed; check live GitHub and follow `AGENTS.md`.
 
-## Current increment: constrained false-direct trial stop
+## Current increment: derived-title privacy and missing usage
+
+- Both December 6 Copilot findings at `8473108` are reproduced before fixes: a whitespace-normalized first-chat title could store a synthetic credential, and cancelled/dispatched definitive rejection without a token receipt could publish route-only totals as known. The undispatched known-zero control already passed. Reviewed source commit **`e56f751af523d2800ccdabd31d1cf69034b6a227`**, tree `9fd7cfcdb47ecb79558373ab7c085ec3d3a17f69`, addresses both.
+- The derived title is screened inside the existing publication savepoint. Rejection rolls back the exchange, title and reflection side effects while retaining settled usage. Existing in-memory credential snapshots now reach primary publication and terminal fallback; the extra full-API rotation regression reproduced fallback publication before this forwarding fix and now withholds both attempts. Credentials are not persisted by the fix.
+- Failure settlement forwards receipt availability through the existing stage wrapper: dispatched missing usage stays **unknown/null**, while undispatched work remains **known zero**. Known returned totals, cancellation, uncertain holds, recovery, deferred accounting and once-only/no-replay behavior remain covered. Four new regressions use disposable fixtures and fake transports only.
+- Final verification: **84 focused API/stage/settlement checks pass (9.922s)** and **all 1,045 backend tests pass (247.106s)** on the exact final source. The intermediate 1,044-test pass predates the rotation/fallback extension and is not final-source verification. UI files are unchanged; no fresh browser/build result is claimed.
+- Increment from `8473108`: application **+19/-15**, tests **+95/-1**, runner/UI **+0/-0**; handoff separate. No new abstraction, dependency, datastore, schema, validator, grader, corpus, prompt, profile, limit or default change. Fresh independent correctness/simplicity review cleared the exact fixed source; the existing Copilot-request waiver remains in effect.
+- Private red/green summaries, reviewed source copies and independent review receipt: `%LOCALAPPDATA%/Maestro/handoff-evidence/2026-12-08-pr69-copilot-8473108/manifest.json`. Earlier evidence remains unchanged.
+- #69 is open, ready for review (no longer draft), and unmerged; each merge still needs a separate human decision. No #61 refresh, live model/search/source/account request or provider cost is included. Routing stays **6/10**, with **41/41** attempts spent. Existing #38 owns that quality follow-up: six of ten trial requests yielded valid routing results, while three were empty and one incomplete JSON. This is not a factual-accuracy percentage. Default cutover/caller migration and #31 remain gated.
+
+## Historical December 6 constrained false-direct trial stop
 
 - The audit reproduced a P2 gap at `aa6ba369`: canonical historical_finance `{"route":"direct","assessment":null}` keeps the frozen **false_direct** grade but skips assessment validation. The prior stop guard therefore dispatched the next fixture while constraints remained unverified. The new regression failed before the runner edit: **two actual mocked route calls/two runs**, where one was required; the unrestricted control already passed. This was not covered by the earlier 59-check refresh smoke.
 - Reviewed fix **`398a44f94d242624cddfb8f92c590f4ada72a37e`** adds only `false_direct` beside `assessment_error` in the existing **constrained-case** stop, after unchanged uncertainty/recovery handling. It changes no grading or production behavior. Afterward the case retains **false_direct / failed report / exit 1**, one actual mocked route call plus one correctly labelled synthetic direct continuation, no next-fixture dispatch or run creation, two settled owned entries and zero run/stage/finishing holds or claim. Unrestricted false_direct still continues; valid constrained cases, known malformed-schema continuation and unknown/recovery exit-2 precedence remain covered.
@@ -56,7 +66,7 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. The constrained-stop defect is fixed and independently reviewed at `398a44f`; obtain a separate human merge decision for the updated #69 head. No merge or additional live trial is authorized by the fix. #59/#60 and their bounded acceptance are already delivered; preserve previous failed and accepted receipts.
+1. The Copilot privacy/accounting findings are fixed, verified and independently reviewed at `e56f751`; the constrained-stop fix `398a44f` remains intact. Obtain a separate human merge decision for the updated #69 head. No merge or additional live trial is authorized by these fixes. #59/#60 and their bounded acceptance are already delivered; preserve previous failed and accepted receipts.
 2. #69 already includes #70/#66/#67, while #64 is delivered with #60. After #69's separate merge decision, refresh/review UI #61 against the updated API parent. Resolve #38's routing gate before default cutover/caller migration, then perform #31 removal-only cleanup after migration passes.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
