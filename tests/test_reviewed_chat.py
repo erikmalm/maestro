@@ -103,6 +103,7 @@ class ReviewedChatTests(unittest.TestCase):
         self.assertEqual([message["text"] for message in self.messages()], [requirements.REQUEST, self.reply])
         self.assertEqual(self.messages()[-1]["research_run_id"], run["id"])
         self.assertTrue(run["chat_route"]["published"])
+        self.assertEqual(backend.selected_chat(backend.read_workspace(), self.chat_id)["title"], " ".join(requirements.REQUEST.split())[:80])
         self.assert_usage(run, 2)
 
     def test_clarification_publishes_validated_question_in_one_call(self):
@@ -579,7 +580,6 @@ class ReviewedChatTests(unittest.TestCase):
         self.archive.keys[ENDPOINT] = marker
         with backend.workspace_transaction() as state:
             state.setdefault("work_config", {}).update(enabled=True, idle_seconds=3600)
-        original = deepcopy(backend.selected_chat(backend.read_workspace(), self.chat_id))
         payload = self.payload(text="synthetic\npublication\tkey")
 
         def commit_and_rotate(*args, **kwargs):
@@ -592,16 +592,19 @@ class ReviewedChatTests(unittest.TestCase):
             admitted = self.post(payload)
         run = self.requirements.get(admitted["run"]["id"])
         self.assertEqual(run["state"], "failed")
-        self.assertFalse(run["chat_route"]["published"])
-        self.assertIn("chat_withheld", [event["kind"] for event in run["events"]])
-        self.assertEqual(backend.selected_chat(backend.read_workspace(), self.chat_id), original)
+        self.assertTrue(run["chat_route"]["published"])
+        self.assertEqual(backend.selected_chat(backend.read_workspace(), self.chat_id)["title"], "Reviewed request")
+        self.assertEqual([message["text"] for message in self.messages()], [payload["text"],
+            "Reviewed request outcome: [View result and findings](?research_run=" + run["id"] + ")."])
+        self.assertNotIn(self.reply, [message["text"] for message in self.messages()])
+        self.assertFalse(self.messages()[0]["reflection_eligible"])
         response = self.client.get("/api/workspace")
         self.assertEqual(response.status_code, 200, response.text)
         self.assertNotIn(marker, response.text)
         with closing(sqlite3.connect(backend.DATABASE)) as db:
             saved = db.execute("SELECT value FROM workspace WHERE id=1").fetchone()[0]
             self.assertNotIn(marker, saved)
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_checkpoints WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT source_id FROM reflection_checkpoints WHERE chat_id=?", (self.chat_id,)).fetchone()[0], self.messages()[0]["id"])
             self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_jobs WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
         self.assert_usage(run, 2)
         self.assertTrue(all(entry["status"] == "settled" for entry in backend.provider().read_state()["ledger"]))
@@ -614,6 +617,102 @@ class ReviewedChatTests(unittest.TestCase):
 
     def test_normalized_title_keeps_observed_credentials_screened_during_rotation(self):
         self.assert_normalized_title_withheld(rotate=True)
+
+    def assert_research_rotation_safe(self, *, failure=None, rotate_stage=None, malformed=False, rewrite=False, cancel=False, manual=False):
+        self.route = "research"
+        self.fixture.capture()
+        marker = "synthetic publication key"
+        self.archive.keys[ENDPOINT] = marker
+        if manual:
+            with backend.workspace_transaction() as state:
+                backend.selected_chat(state, self.chat_id).update(title="My research", title_source="manual")
+
+        def rotate(*args):
+            self.archive.keys[ENDPOINT] = "synthetic replacement publication key"
+            if cancel:
+                _, run_id, _ = self.current()
+                self.assertEqual(self.client.post("/api/research/runs/" + run_id + "/cancel", headers=self.headers).status_code, 200)
+                self.assertNotIn(marker, self.client.get("/api/workspace").text)
+            if failure:
+                raise ProviderFailure("Synthetic Research rejection without token usage.", False)
+
+        if malformed:
+            self.fixture.review_builder = lambda selected: {}
+        if rewrite:
+            def writer(selected):
+                text = "Acme reported FY2025 revenue of USD " + ("10." if "correction" in selected else "100.")
+                return {"version": 2, "items": {"i1": {"kind": "fact", "text": text, "support_indexes": [0], "gap_reason": None}}}
+
+            def reviewer(selected):
+                raw = self.fixture.accepted(selected)
+                if selected["draft"]["items"][0]["text"].endswith("100."):
+                    raw.update(outcome="writing_defect", reason="The draft changes the source amount.")
+                    raw["items"]["i1"].update(outcome="writing_defect", reason="100 must be 10.")
+                return raw
+
+            self.fixture.fixture.writer_builder = writer
+            self.fixture.review_builder = reviewer
+        if (rotate_stage or failure) == "evidence":
+            self.evidence.chat_hook = rotate
+        elif failure == "writer":
+            self.fixture.fixture.writer_hook = rotate
+        else:
+            self.fixture.review_hook = rotate
+        admitted = self.post(text="synthetic\npublication\tkey. " + requirements.REQUEST)
+        run = self.requirements.get(admitted["run"]["id"])
+        self.assertTrue(run["chat_route"]["published"])
+        self.assertEqual(run["state"], "cancelled" if cancel else "failed" if failure or malformed else "accepted")
+        self.assertEqual(backend.selected_chat(backend.read_workspace(), self.chat_id)["title"], "My research" if manual else "Reviewed request")
+        self.assertEqual([message["text"] for message in self.messages()], ["synthetic\npublication\tkey. " + requirements.REQUEST,
+            "Reviewed request outcome: [View result and findings](?research_run=" + run["id"] + ")."])
+        self.assertFalse(self.messages()[0]["reflection_eligible"])
+        response = self.client.get("/api/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn(marker, response.text)
+        with closing(sqlite3.connect(backend.DATABASE)) as db:
+            self.assertNotIn(marker, db.execute("SELECT value FROM workspace WHERE id=1").fetchone()[0])
+            self.assertEqual(db.execute("SELECT source_id FROM reflection_checkpoints WHERE chat_id=?", (self.chat_id,)).fetchone()[0], self.messages()[0]["id"])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_jobs WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+        calls = 6 if rewrite else {"evidence": 2, "writer": 3}.get(failure, 4)
+        self.assert_usage(run, calls)
+        ledger = backend.provider().read_state()["ledger"]
+        self.assertEqual(len(ledger), calls)
+        self.assertTrue(all(entry["status"] == "settled" for entry in ledger[:-1]))
+        self.assertEqual(ledger[-1]["status"], "failed" if failure else "settled")
+        if not failure and not malformed and not cancel:
+            self.assertEqual(run["final_review"]["outcome"], "accepted")
+        if rewrite:
+            self.assertEqual((run["revision"]["count"], run["revision"]["action"]), (1, "rewrite"))
+        backend.execute_research_run(run["id"])
+        self.assertEqual(backend.provider().read_state()["ledger"], ledger)
+        self.assertEqual(len(self.messages()), 2)
+
+    def test_research_completion_keeps_rotated_credentials_out_of_title(self):
+        self.assert_research_rotation_safe()
+
+    def test_research_reviewer_failure_keeps_rotated_credentials_out_of_title(self):
+        self.assert_research_rotation_safe(failure="reviewer")
+
+    def test_research_evidence_failure_keeps_rotated_credentials_out_of_title(self):
+        self.assert_research_rotation_safe(failure="evidence")
+
+    def test_research_writer_failure_keeps_rotated_credentials_out_of_title(self):
+        self.assert_research_rotation_safe(failure="writer")
+
+    def test_research_earlier_evidence_rotation_survives_later_completion(self):
+        self.assert_research_rotation_safe(rotate_stage="evidence")
+
+    def test_research_malformed_review_keeps_rotated_credentials_out_of_title(self):
+        self.assert_research_rotation_safe(malformed=True)
+
+    def test_research_rotation_survives_the_bounded_rewrite_cycle(self):
+        self.assert_research_rotation_safe(rewrite=True)
+
+    def test_research_rotation_during_cancellation_uses_a_safe_result_title(self):
+        self.assert_research_rotation_safe(cancel=True)
+
+    def test_research_result_preserves_manual_title_during_key_rotation(self):
+        self.assert_research_rotation_safe(manual=True)
 
     def test_bounded_publication_remains_answered_and_readable_near_workspace_limit(self):
         self.direct_hook = lambda payload: self.leave_workspace_room(4096)

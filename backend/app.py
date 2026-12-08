@@ -903,6 +903,7 @@ def requirements_model(state=None, run=None):
 def execute_requirements(run, token, store):
     from backend.research_requirements import SCHEMA, INSTRUCTIONS, MESSAGE, validate_assessment
     from backend.research_stages import safe_stage_content
+    operation_secrets = ()
     try:
         operation_secrets = source_secrets()
         safe_stage_content([run["request"], json.dumps(run["request"])],
@@ -919,11 +920,12 @@ def execute_requirements(run, token, store):
                         + ". Server timezone: " + TIMEZONE.key + ".")
         provider().generate_research_stage(stage, instructions, [{"role": "user", "content": MESSAGE}],
                                            max_output_tokens=4096, output_validator=validate_assessment)
-        store.finish_requirements(run["id"], token, stage, secrets=(*operation_secrets, *source_secrets()))
+        operation_secrets = (*operation_secrets, *source_secrets())
+        store.finish_requirements(run["id"], token, stage, secrets=operation_secrets)
     except Exception:
         # Invalid/truncated/late model output is a controlled terminal outcome;
         # it cannot become an ordinary answer or launch dependent work.
-        store.fail(run["id"], token, "requirements_failed")
+        store.fail(run["id"], token, "requirements_failed", secrets=operation_secrets)
 
 
 def execute_chat_route(run, token, store):
@@ -1026,6 +1028,7 @@ def execute_evidence_review(run, token, store):
     from backend.research_passages import select_packet, evidence_packet_hash
     from backend.research_stages import stage_input
     from backend.provider import research_instructions
+    operation_secrets = ()
     try:
         operation_secrets = source_secrets()
         assessment = run["assessment"]
@@ -1087,10 +1090,11 @@ def execute_evidence_review(run, token, store):
             if record is None or record[0] is None:
                 raise ValueError("No accepted saved-evidence assessment.")
             review = validate_response(json.loads(record[0]), assessment, packet, checked_at)
+        operation_secrets = (*operation_secrets, *source_secrets())
         _verified_evidence_packet(packet, lambda value: store.finish_evidence_review(run["id"], token, review,
-            stage=stage, secrets=(*operation_secrets, *source_secrets())), secrets=operation_secrets)
+            stage=stage, secrets=operation_secrets), secrets=operation_secrets)
     except Exception:
-        store.fail(run["id"], token, "evidence_failed")
+        store.fail(run["id"], token, "evidence_failed", secrets=operation_secrets)
 
 
 def execute_targeted_acquisition(run, token, store, *, item_ids=None):
@@ -1180,6 +1184,7 @@ def execute_draft_writer(run, token, store):
     from backend.research_passages import evidence_packet_hash
     from backend.research_stages import stage_input
     from backend.provider import research_instructions
+    operation_secrets = ()
     try:
         operation_secrets = source_secrets()
         assessment, review = run["assessment"], run["evidence_review"]
@@ -1230,10 +1235,11 @@ def execute_draft_writer(run, token, store):
                 if record is None or record[0] is None:
                     raise ValueError("No valid writer artifact was recorded.")
                 draft = validate_response(json.loads(record[0]), assessment, review)
+        operation_secrets = (*operation_secrets, *source_secrets())
         _verified_evidence_packet(packet, lambda value: store.finish_draft(run["id"], token, draft,
-            stage=stage, secrets=(*operation_secrets, *source_secrets())), secrets=operation_secrets)
+            stage=stage, secrets=operation_secrets), secrets=operation_secrets)
     except Exception:
-        store.fail(run["id"], token, "writer_failed")
+        store.fail(run["id"], token, "writer_failed", secrets=operation_secrets)
 
 
 def execute_final_review(run, token, store):
@@ -1243,6 +1249,7 @@ def execute_final_review(run, token, store):
     from backend.research_passages import evidence_packet_hash
     from backend.research_stages import stage_input
     from backend.provider import research_instructions
+    operation_secrets = ()
     try:
         operation_secrets = source_secrets()
         assessment, review, draft = run["assessment"], run["evidence_review"], run["draft"]
@@ -1288,10 +1295,11 @@ def execute_final_review(run, token, store):
                 if record is None or record[0] is None:
                     raise ValueError("No valid final review was recorded.")
                 final = validate_response(json.loads(record[0]), assessment, review, draft)
+        operation_secrets = (*operation_secrets, *source_secrets())
         _verified_evidence_packet(packet, lambda value: store.finish_final_review(run["id"], token, final,
-            stage=stage, secrets=(*operation_secrets, *source_secrets())), secrets=operation_secrets)
+            stage=stage, secrets=operation_secrets), secrets=operation_secrets)
     except Exception:
-        store.fail(run["id"], token, "reviewer_failed")
+        store.fail(run["id"], token, "reviewer_failed", secrets=operation_secrets)
 
 
 def execute_bounded_revision(run_id, token, store):
