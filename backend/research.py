@@ -415,7 +415,7 @@ class ResearchStore:
         db.execute("UPDATE research_runs SET state=?,updated_at=?,claim_token=?,payload=? WHERE id=?",
                    (state, run["updated_at"], token, _encoded(payload), run["id"]))
 
-    def _terminal(self, db, run, state, kind, summary=None):
+    def _terminal(self, db, run, state, kind, summary=None, *, secrets=()):
         from backend.research_stages import release_finishing
         from backend.acquisition import retire_run
         retire_run(self, db, run)
@@ -424,18 +424,18 @@ class ResearchStore:
         self._elapsed(run)
         if run.get("chat_route") and not run["chat_route"]["published"]:
             try:
-                self._publish_chat(db, run, "Reviewed request outcome: [View result and findings](?research_run=" + run["id"] + ").")
+                self._publish_chat(db, run, "Reviewed request outcome: [View result and findings](?research_run=" + run["id"] + ").", secrets=secrets, title_text="Reviewed request")
             except (ValueError, OSError):
                 self._event(db, run["id"], "chat_withheld")
         self._save(db, run, state)
         self._event(db, run["id"], kind, summary)
 
-    def _publish_chat(self, db, run, reply, *, memory_ids=(), direct=False):
+    def _publish_chat(self, db, run, reply, *, memory_ids=(), direct=False, secrets=(), title_text=None):
         from backend.provider import commit_chat_exchange
         from backend.research_stages import _states, safe_stage_content
         workspace, provider = _states(db)
         workspace = json.loads(db.execute("SELECT value FROM workspace WHERE id=1").fetchone()[0])
-        safe_stage_content([run["request"], reply, memory_ids], provider["config"])
+        secrets = safe_stage_content([run["request"], reply, memory_ids], provider["config"], secrets=secrets)
         if not self._chat_exists(db, run["chat_id"]):
             raise ValueError("The originating conversation is unavailable.")
         usage = self._chat_usage(db, run["id"])
@@ -447,7 +447,9 @@ class ResearchStore:
                 model=usage["model"], cost=0, input_tokens=usage["input_tokens"], output_tokens=usage["output_tokens"],
                 at=self.stamp(), eligible=direct,
                 database=self.database, timezone=self.timezone, routing="reviewed", memory_ids=memory_ids,
-                research_run_id=run["id"], usage_status=usage["usage_status"])
+                research_run_id=run["id"], usage_status=usage["usage_status"], title_text=title_text)
+            safe_stage_content([chat["title"] for chat in workspace["chats"] if chat["id"] == run["chat_id"]],
+                               provider["config"], secrets=secrets)
             encoded_workspace = json.dumps(workspace)
             if len(encoded_workspace.encode("utf-8")) > MAX_PROVIDER_STATE_BYTES:
                 raise ValueError("The conversation exceeds the research workspace allowance.")
@@ -528,7 +530,7 @@ class ResearchStore:
                 run["chat_route"]["route_stage_id"] = stage.stage_id
                 if selected["route"] == "clarify":
                     reply = " ".join(item["question"] for item in selected["assessment"]["clarifications"])
-                    self._publish_chat(db, run, reply)
+                    self._publish_chat(db, run, reply, secrets=secrets)
                     self._terminal(db, run, "clarification", "clarification_needed")
                     return True
                 if selected["route"] == "direct":
@@ -544,7 +546,7 @@ class ResearchStore:
                     raise ValueError("Direct-memory settings changed before publication.")
                 reply = validate_direct(raw, run["request"])["reply"]
                 safe_stage_content([run, reply], provider["config"], secrets=secrets)
-                self._publish_chat(db, run, reply, memory_ids=memory_ids, direct=True)
+                self._publish_chat(db, run, reply, memory_ids=memory_ids, direct=True, secrets=secrets)
                 run["chat_route"]["direct_stage_id"] = stage.stage_id
                 self._terminal(db, run, "answered", "chat_answered")
                 return True
@@ -610,7 +612,7 @@ class ResearchStore:
             self._terminal(db, run, "partial", "finished")
             return True
 
-    def fail(self, run_id, token, reason="lookup_failed"):
+    def fail(self, run_id, token, reason="lookup_failed", *, secrets=()):
         _identifier(run_id)
         if reason not in FAILURES:
             raise ValueError("Use a fixed research failure reason.")
@@ -627,7 +629,7 @@ class ResearchStore:
                 db.execute("UPDATE research_stages SET output=NULL,state=CASE WHEN state IN ('completed','prepared') THEN 'failed' ELSE state END "
                            "WHERE run_id=? AND kind=? AND coalesce(json_extract(spec,'$.revision'),0)=?",
                            (run_id, kind, run["revision"]["count"]))
-            self._terminal(db, run, "failed", "failed", FAILURES[reason])
+            self._terminal(db, run, "failed", "failed", FAILURES[reason], secrets=secrets)
             return True
 
     def acquisition_event(self, run_id, token, kind):
@@ -680,7 +682,7 @@ class ResearchStore:
                 self._event(db, run_id, "evidence_started")
                 return True
             self._terminal(db, run, "clarification" if clarify else "partial",
-                           "clarification_needed" if clarify else "requirements_recorded")
+                           "clarification_needed" if clarify else "requirements_recorded", secrets=secrets)
             return True
 
     def finish_evidence_review(self, run_id, token, review, *, stage=None, secrets=()):
@@ -730,7 +732,7 @@ class ResearchStore:
                 gained = any(item["item_id"] in run["revision"]["item_ids"] and item["state"] == "covered"
                              for item in review["items"])
                 if not gained or evidence_fingerprint(review) == run["revision"]["fingerprints"]["evidence"]:
-                    self._terminal(db, run, "partial", "revision_no_progress")
+                    self._terminal(db, run, "partial", "revision_no_progress", secrets=secrets)
                     return False
                 run["draft"], run["final_review"] = None, None
             run["evidence_review"] = review
@@ -741,7 +743,7 @@ class ResearchStore:
                 self._save(db, run, "running", token=token)
                 self._event(db, run_id, "writer_started")
                 return True
-            self._terminal(db, run, "partial", "evidence_recorded")
+            self._terminal(db, run, "partial", "evidence_recorded", secrets=secrets)
             return True
 
     def finish_draft(self, run_id, token, draft, *, stage=None, secrets=()):
@@ -795,13 +797,13 @@ class ResearchStore:
                     raise ValueError("The draft differs from the owned writer response.")
             if run["revision"]["count"] and run["draft"] is not None:
                 if draft["state"] == "unavailable":
-                    self._terminal(db, run, "partial", "revision_capacity")
+                    self._terminal(db, run, "partial", "revision_capacity", secrets=secrets)
                     return False
                 targets = set(run["revision"]["item_ids"])
                 previous = [item for item in run["draft"]["items"] if item["item_id"] in targets]
                 corrected = [item for item in draft["items"] if item["item_id"] in targets]
                 if corrected == previous:
-                    self._terminal(db, run, "partial", "revision_no_progress")
+                    self._terminal(db, run, "partial", "revision_no_progress", secrets=secrets)
                     return False
             run["draft"] = draft
             run["final_review"] = None
@@ -813,7 +815,7 @@ class ResearchStore:
                 self._save(db, run, "running", token=token)
                 self._event(db, run_id, "reviewer_started")
                 return True
-            self._terminal(db, run, "draft" if written else "partial", "draft_recorded" if written else "draft_unavailable")
+            self._terminal(db, run, "draft" if written else "partial", "draft_recorded" if written else "draft_unavailable", secrets=secrets)
             return True
 
     def finish_final_review(self, run_id, token, final_review, *, stage=None, secrets=()):
@@ -880,7 +882,7 @@ class ResearchStore:
                 self._event(db, run_id, "revision_started")
                 return True
             self._terminal(db, run, "accepted" if accepted else "partial",
-                           "answer_accepted" if accepted else "answer_not_accepted")
+                           "answer_accepted" if accepted else "answer_not_accepted", secrets=secrets)
             return True
 
     def _claim_revision(self, db, run, config):
@@ -1008,11 +1010,11 @@ class ResearchStore:
         return reserve(self, stage, workspace, provider_state, request_id, input_bound, output_bound, db)
 
     def settle_stage(self, stage, request_id, *, db, input_tokens=0, output_tokens=0, outcome="completed",
-                     output=None, workspace=None, provider_state=None, dispatched=True):
+                     output=None, workspace=None, provider_state=None, dispatched=True, usage_known=True):
         from backend.research_stages import settle
         return settle(self, stage, request_id, db=db, input_tokens=input_tokens, output_tokens=output_tokens,
                       outcome=outcome, output=output, workspace=workspace, provider_state=provider_state,
-                      dispatched=dispatched)
+                      dispatched=dispatched, usage_known=usage_known)
 
     def resolve_unknown(self, request_id, db):
         from backend.research_stages import resolve_unknown

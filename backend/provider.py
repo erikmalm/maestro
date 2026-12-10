@@ -102,11 +102,11 @@ def _settle_research_accounting(database, state, db, pending):
         pending.stage, pending.request_id, db=db, input_tokens=pending.input_tokens,
         output_tokens=pending.output_tokens,
         outcome="uncertain" if pending.uncertain and not pending.usage_known else "failed",
-        dispatched=pending.dispatched)
+        dispatched=pending.dispatched, usage_known=pending.usage_known or not pending.dispatched)
 
 
 def commit_chat_exchange(workspace, db, chat_id, text, reply, *, model, cost, input_tokens, output_tokens,
-                         at, eligible, database, timezone, kind="chat", routing=None, memory_ids=(), web_search=None, research_run_id=None, usage_status=None):
+                         at, eligible, database, timezone, kind="chat", routing=None, memory_ids=(), web_search=None, research_run_id=None, usage_status=None, title_text=None):
     """Commit one exchange using the existing chat/reflection/title conventions."""
     chat = next((item for item in workspace["chats"] if item["id"] == chat_id), None)
     if chat is None or research_run_id and any(item.get("research_run_id") == research_run_id for item in chat["messages"]):
@@ -134,7 +134,7 @@ def commit_chat_exchange(workspace, db, chat_id, text, reply, *, model, cost, in
     if title_ready:
         chat["title_attempted"] = True
         if chat["title_source"] != "manual":
-            chat["title"] = " ".join(text.split())[:80] or "New chat"
+            chat["title"] = " ".join((text if title_text is None else title_text).split())[:80] or "New chat"
     return title_ready and chat["title_source"] != "manual"
 
 
