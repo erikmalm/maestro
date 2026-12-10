@@ -1,8 +1,16 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-08, Europe/Stockholm. PR #69 Research terminal-publication follow-up fixed; check live GitHub and follow `AGENTS.md`.
+Checkpoint: 2026-12-10, Europe/Stockholm. Fresh self-review finds a P1 credential-publication blocker in PR #69; do not merge. Check live GitHub and follow `AGENTS.md`.
 
-## Current increment: Research outcome privacy
+## Current review: intermediate credential snapshots lost at publication
+
+- Reviewed exact PR #69 head `6a631fd98ef1d9804bc06a59a1e0202e96042a9a` against main `ad000eb`, with independent lifecycle, provider/privacy and validation reviews. **P1 at `backend/app.py:942-945` and `953-956`:** successful route/direct execution drops credentials observed only inside the provider. A search key K0 -> K1 during model metadata and K1 -> K2 during inference is retained in the provider's `research_secrets`, but outer publication receives only K0/K2. A whitespace-separated request can normalize into K1 in the first-chat title, persisting and exposing that rotated-out key through SQLite and `/api/workspace`.
+- Root reproduced the direct path (two fake calls); independent review reproduced clarification (one fake call). Both settle known usage with zero holds and zero hosted calls. The retained direct security assertion fails against the exact head. Forward already-observed credentials ephemerally through `generate_research_stage` and retain them before a fallible post-call credential read, for both route and direct results. No credential persistence/registry or broader architecture is needed. Failure pointers use fixed titles; no separate failure-path leak was established, and success-only returns must not be described as comprehensive failure-path retention.
+- Fresh **1,054 backend tests pass (249.817s)**, plus independent **34 routing/requirements quality checks (45.512s)**. Existing tests miss this intermediate-key boundary. Four additional lifecycle probes cover chat/run deletion during route, recovery and deadline expiry during direct inference with settled usage and no late reply. No additional actionable code defect was identified. README line 113 also incorrectly describes consolidated validation as a separate PR and delivered capture/exact reuse as an unresolved gate.
+- Reproduction scripts and JSON results are preserved at `%LOCALAPPDATA%/Maestro/handoff-evidence/2026-12-10-pr69-self-review-6a631fd-8892e839/`. Fresh Copilot review `6285012569` covers `6a631fd`, reports no new inline findings and requests inspection of retained evidence. All 14 files in the two December 8 evidence manifests match recorded hashes/sizes; their red/green summaries establish the narrower old cases, not this new boundary. Copilot's absence of findings does not clear the independently reproduced P1. No duplicate review was requested.
+- Application/runner/tests **+0/-0**; this isolated review branch changes HANDOFF only. PR #69 remains unchanged. No fix, live provider/account/search call or merge ran. #61 already inherits this same API source and needs any eventual fix refreshed; routing stays 6/10 with 41/41 attempts spent.
+
+## Historical December 8 Research outcome privacy
 
 - Fresh Copilot finding `4844139379` at `d6969aa` is valid: Research finishers and failure handlers dropped retained credential snapshots before terminal publication. The earlier direct-path fix and 1,045-test pass did not establish this Research boundary. The exact final nine Research regressions run against a verified disposable copy of `d6969aa` produce **eight failures, zero errors**, with the manual-title control passing.
 - Reviewed source **`3c68646a4b0636594cea208d679989f9cfcf6961`**, tree `7b88bb868e0e5f3b56fb3b2d216584e5ef4c2825`, forwards already available snapshots through all seven Research-finisher terminal branches and four executor failure paths. Pre/post snapshots survive finalization errors; no credentials are persisted.
@@ -76,8 +84,8 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. Research outcome privacy is fixed, verified and independently reviewed at `3c68646`; the earlier title/accounting and constrained-stop fixes remain intact. Obtain a separate human merge decision for the updated #69 head. No merge or additional live trial is authorized by these fixes. #59/#60 and their bounded acceptance are already delivered; preserve previous failed and accepted receipts.
-2. #69 already includes #70/#66/#67, while #64 is delivered with #60. After #69's separate merge decision, refresh/review UI #61 against the updated API parent. Resolve #38's routing gate before default cutover/caller migration, then perform #31 removal-only cleanup after migration passes.
+1. Hold #69: fix the newly reproduced intermediate-credential publication gap with direct/clarification regressions and independent review before requesting a human merge decision. Correct its stale README delivery paragraph. Preserve previous failed and accepted receipts; #59/#60 are delivered.
+2. #69 includes #70/#66/#67; #64 is delivered with #60. UI #61 was refreshed at `5723059` against the now-blocked API source and needs any eventual fix integrated and reviewed. Each PR still requires separate human merge approval. Resolve #38's routing gate before default cutover/caller migration, then perform #31 removal-only cleanup after migration passes.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
 ## Working bounds
