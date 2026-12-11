@@ -1,8 +1,16 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-10, Europe/Stockholm. Fresh self-review finds a P1 credential-publication blocker in PR #69; do not merge. Check live GitHub and follow `AGENTS.md`.
+Checkpoint: 2026-12-11, Europe/Stockholm. PR #69's reproduced intermediate-credential publication defect is fixed and independently reviewed at `66eb52b`; fresh GitHub review and a separate human merge decision remain. Check live GitHub and follow `AGENTS.md`.
 
-## Current review: intermediate credential snapshots lost at publication
+## Current increment: retain successful provider snapshots through publication
+
+- Source commit **`66eb52bdd1c81f424e8edbcb7cfc1c887877bab5`** retains the final provider credential-screen union in the internal owned-stage success result. Routing and direct execution retain that ephemeral tuple before a fallible post-call credential read, and route snapshots survive the following direct stage. No credential registry, persistence, dependency, datastore or broader failure-path retention is introduced. Ordinary chat/reflection result contracts are unchanged.
+- Seven new API/storage regressions cover intermediate credentials during direct and clarification, route-to-direct retention, both final-provider-only snapshots, post-call read failure and a safe manual-title control. The unsafe cases reproduce against the old source; the safe manual-title control passes. Tests inspect SQLite/API absence, reflection rollback, actual usage, zero holds and no replay using fake transports and disposable workspaces.
+- **59 focused reviewed-chat/generation checks pass (11.886s)** and **all 1,061 backend tests pass (254.485s)** in the pinned project environment. Independent correctness/simplicity review clears all four implementation/test blobs. Three additional targeted checks pass; an in-memory mutation discarding final-only snapshots makes all three fail, and moving route retention after the fallible read makes the ordering regression fail. No production source was mutated by those probes.
+- Increment from `5ecb220`: application **+10/-6**, tests **+103/-1**, README **+1/-1**; HANDOFF separate. README now records consolidated validation and delivered #59/#60 instead of obsolete gates. This is a narrow internal result-contract extension, not a new service or abstraction.
+- #69 remains unmerged; source changes require fresh GitHub review under current `AGENTS.md` and separate human merge approval. #61 must inherit the exact fixed API before delivery. Routing stays **6/10**, with its **41/41** allowance spent. No live local/remote model, hosted search, source/account request, recovery/restart, default cutover or caller retirement ran.
+
+## Historical December 10 review: intermediate credential snapshots lost at publication
 
 - Reviewed exact PR #69 head `6a631fd98ef1d9804bc06a59a1e0202e96042a9a` against main `ad000eb`, with independent lifecycle, provider/privacy and validation reviews. **P1 at `backend/app.py:942-945` and `953-956`:** successful route/direct execution drops credentials observed only inside the provider. A search key K0 -> K1 during model metadata and K1 -> K2 during inference is retained in the provider's `research_secrets`, but outer publication receives only K0/K2. A whitespace-separated request can normalize into K1 in the first-chat title, persisting and exposing that rotated-out key through SQLite and `/api/workspace`.
 - Root reproduced the direct path (two fake calls); independent review reproduced clarification (one fake call). Both settle known usage with zero holds and zero hosted calls. The retained direct security assertion fails against the exact head. Forward already-observed credentials ephemerally through `generate_research_stage` and retain them before a fallible post-call credential read, for both route and direct results. No credential persistence/registry or broader architecture is needed. Failure pointers use fixed titles; no separate failure-path leak was established, and success-only returns must not be described as comprehensive failure-path retention.
@@ -84,7 +92,7 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. Hold #69: fix the newly reproduced intermediate-credential publication gap with direct/clarification regressions and independent review before requesting a human merge decision. Correct its stale README delivery paragraph. Preserve previous failed and accepted receipts; #59/#60 are delivered.
+1. The intermediate-credential fix and README correction are implemented and independently reviewed at `66eb52b`. Obtain fresh GitHub review, then request the separate human merge decision for the exact published #69 head. Preserve previous failed and accepted receipts; #59/#60 are delivered.
 2. #69 includes #70/#66/#67; #64 is delivered with #60. UI #61 was refreshed at `5723059` against the now-blocked API source and needs any eventual fix integrated and reviewed. Each PR still requires separate human merge approval. Resolve #38's routing gate before default cutover/caller migration, then perform #31 removal-only cleanup after migration passes.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
