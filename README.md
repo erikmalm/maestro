@@ -110,7 +110,7 @@ Local candidate reads share a 2 MiB body budget across run queries. Passage sele
 
 The opt-in `POST /api/chat/reviewed` endpoint accepts an opaque submission ID, the original text, originating chat ID and selected model under the existing session/CSRF checks. One owned memory-free assessment chooses direct, clarification or Research; ordinary Send stays unchanged. Direct recall remains local and respects the captured privacy policy. Research uses the existing stages and cumulative allowances.
 
-This API slice includes pre-dispatch memory withdrawal/revision checks and atomic bounded chat publication. The Workspace button/viewer changes are a separate UI PR, and the routing quality runner/corpus is a separate validation PR. No default rollout or caller retirement is included. Measured routing remains 6/10; the 41 approved local attempts and previous hosted allowance are spent, and live capture/exact reuse remains a separate acceptance gate.
+This API slice includes pre-dispatch memory withdrawal/revision checks, atomic bounded chat publication and the consolidated routing quality runner/corpus. The Workspace button/viewer changes remain separate in PR #61. No default rollout or caller retirement is included. The frozen routing trial produced valid results for six of ten requests, with all 41 approved local attempts spent; this is not a factual-accuracy score. Hosted capture/exact saved-source reuse (#59) and bounded correction (#60) are delivered on main. Routing quality and each PR's review/merge decision remain separate gates.
 
 ## Private memory
 

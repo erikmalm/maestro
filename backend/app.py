@@ -939,8 +939,9 @@ def execute_chat_route(run, token, store):
                 permitted_actions=["route_request", "report_gap"], seconds=45, db=db)
         instructions = (INSTRUCTIONS + "\nServer request time: " + run["created_at"]
                         + ". Server timezone: " + TIMEZONE.key + ".")
-        provider().generate_research_stage(stage, instructions, [{"role": "user", "content": MESSAGE}],
+        result = provider().generate_research_stage(stage, instructions, [{"role": "user", "content": MESSAGE}],
             max_output_tokens=4096, output_validator=validate_route)
+        operation_secrets = (*operation_secrets, *result["research_secrets"])
         operation_secrets = (*operation_secrets, *source_secrets())
         if not store.finish_chat_stage(run["id"], token, stage, secrets=operation_secrets):
             return
@@ -952,6 +953,7 @@ def execute_chat_route(run, token, store):
                     permitted_actions=["reply_directly"], seconds=min(90, max(1, int(current["budget"]["remaining"]["seconds"]))), db=db)
             result = provider().generate_research_stage(stage, DIRECT_INSTRUCTIONS, [{"role": "user", "content": "Return the direct reply."}],
                 max_output_tokens=4096, output_validator=validate_direct, private_direct=True)
+            operation_secrets = (*operation_secrets, *result["research_secrets"])
             operation_secrets = (*operation_secrets, *source_secrets())
             store.finish_chat_stage(run["id"], token, stage, memory_ids=result["memory_ids"], secrets=operation_secrets)
     except Exception:

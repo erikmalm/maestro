@@ -573,8 +573,9 @@ class Provider:
             "research": stage, "instructions": instructions, "messages": history,
             "max_output_tokens": max_output_tokens, "job": None, "output_validator": output_validator,
             "pre_dispatch": pre_dispatch, "private_direct": private_direct})
-        return {name: result[name] for name in (("reply", "request_id", "input_tokens", "output_tokens", "memory_ids")
-                                              if private_direct else ("reply", "request_id", "input_tokens", "output_tokens"))}
+        # Internal publication checks retain these snapshots only in memory.
+        return {name: result[name] for name in (("reply", "request_id", "input_tokens", "output_tokens", "research_secrets")
+                                              + (("memory_ids",) if private_direct else ()))}
 
     def generate(self, text, chat_id, title_for=None, model="", role="chat", context=None):
         """Chat, title and explicit context share dispatch, limits and accounting."""
@@ -894,8 +895,8 @@ class Provider:
                         research_output = json.loads(reply, object_pairs_hook=_research_json_object)
                         if not isinstance(research_output, dict):
                             raise ValueError()
-                        screen_research_content(research_packet, context["instructions"], history, state,
-                                                {"reply": reply, "output": research_output}, secrets=research_secrets)
+                        research_secrets = screen_research_content(research_packet, context["instructions"], history, state,
+                            {"reply": reply, "output": research_output}, secrets=research_secrets)
                         if context.get("output_validator") is not None:
                             # Production stages validate semantics before the shared
                             # settlement can persist or accept their model output.
@@ -930,7 +931,8 @@ class Provider:
                 raise ProviderFailure("Research output was not accepted. Its actual usage was recorded.", False)
             return {"reply": reply, "text": text, "config": config, "connection_config": connection_config, "key": key, "request_id": request_id,
                     "cost": cost, "input_tokens": input_tokens, "output_tokens": output_tokens, "title_ready": title_ready,
-                    "memory_ids": [item["id"] for item in memories], **({"work_config": work_config} if context else {})}
+                    "memory_ids": [item["id"] for item in memories], **({"work_config": work_config} if context else {}),
+                    **({"research_secrets": research_secrets} if research is not None else {})}
         except Exception as error:
             pending = None
             if research is not None:

@@ -28,7 +28,7 @@ class ResearchGenerationTests(unittest.TestCase):
         generation = next(args[2] for args in calls if args[1] == "/api/chat")
         self.assertGreater(generation["options"]["num_predict"], 0)
         self.assertLess(generation["options"]["num_predict"], 8192)
-        self.assertEqual(set(result), {"reply", "request_id", "input_tokens", "output_tokens"})
+        self.assertEqual(set(result), {"reply", "request_id", "input_tokens", "output_tokens", "research_secrets"})
         budget = self.fixture.store.get(stage.run_id)["budget"]
         self.assertEqual(budget["consumed"]["model_calls"], 1)
         self.assertEqual(budget["consumed"]["tokens"], 48)
