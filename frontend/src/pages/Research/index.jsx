@@ -8,7 +8,7 @@ export {
   resolvePendingResearch,
 } from "./useResearchRuns";
 
-export default function Research({ chatId }) {
+export default function Research({ chatId, onOpenChat }) {
   const data = useResearchRuns(chatId);
   return (
     <main className="page-content research-page">
@@ -178,6 +178,7 @@ export default function Research({ chatId }) {
               busy={data.busy}
               onCancel={data.cancel}
               onDelete={data.remove}
+              onOpenChat={onOpenChat}
             />
           )}
           {!data.detailLoading && !data.selected && (

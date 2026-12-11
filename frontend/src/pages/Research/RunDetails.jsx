@@ -31,7 +31,13 @@ const lookupLabels = {
     "Saved evidence was unavailable. This is not an exhaustive no-match.",
 };
 
-export default function RunDetails({ run, busy, onCancel, onDelete }) {
+export default function RunDetails({
+  run,
+  busy,
+  onCancel,
+  onDelete,
+  onOpenChat,
+}) {
   const structured = [
     "requirements",
     "evidence_review",
@@ -120,7 +126,23 @@ export default function RunDetails({ run, busy, onCancel, onDelete }) {
             {run.chat_id && (
               <>
                 {" "}
-                <a href={`/?chat=${encodeURIComponent(run.chat_id)}`}>
+                <a
+                  href={`/?chat=${encodeURIComponent(run.chat_id)}`}
+                  onClick={(event) => {
+                    if (
+                      onOpenChat &&
+                      !event.defaultPrevented &&
+                      event.button === 0 &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      !event.shiftKey &&
+                      !event.altKey
+                    ) {
+                      event.preventDefault();
+                      onOpenChat(run.chat_id);
+                    }
+                  }}
+                >
                   Open originating conversation
                 </a>
                 .

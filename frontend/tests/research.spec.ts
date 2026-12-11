@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import type { Message, ResearchRun } from "../src/api";
+import type { Message, ResearchRun, Workspace } from "../src/api";
 
 const chatId = "f".repeat(32);
 const firstId = "a".repeat(32);
@@ -456,6 +456,7 @@ type MockState = {
   create?: (route: Route, body: Submission) => Promise<void>;
   detail?: (route: Route, run: ResearchRun | undefined) => Promise<void>;
   reviewed?: (route: Route, run: ResearchRun) => Promise<void>;
+  workspace?: (route: Route, workspace: Workspace) => Promise<void>;
 };
 async function fixture(
   page: Page,
@@ -500,6 +501,7 @@ async function fixture(
         models: ["synthetic-ollama:latest", "synthetic-devstral:latest"],
       });
     }
+    if (state.workspace) return state.workspace(route, workspace);
     await route.fulfill({ json: workspace });
   });
   await page.route("**/api/chat/reviewed", async (route) => {
@@ -703,69 +705,299 @@ test("Workspace review is opt-in, captures the displayed model and reuses record
   });
 });
 
-test("returning to Workspace reads a reply published after the admission snapshot and preserves the newer draft", async ({
+for (const returnViaLink of [false, true]) {
+  test(`returning through ${returnViaLink ? "the originating conversation link" : "Workspace"} reads a late reply and preserves the newer draft`, async ({
+    page,
+  }) => {
+    const state = await fixture(page, [], true);
+    const gate = deferred();
+    state.reviewed = async (route, run) => {
+      await gate.promise;
+      await route.fulfill({ status: 202, json: { run, created: true } });
+    };
+    await page.goto(`/?chat=${chatId}`);
+    const input = page.getByRole("textbox", { name: "Message Maestro" });
+    const request = "Explain breadth-first search in two sentences.";
+    const newerDraft = "Keep this newer draft for the next request.";
+    await input.fill(request);
+    await page.getByRole("button", { name: "Choose model:" }).click();
+    await page
+      .getByRole("button", { name: "synthetic-devstral:latest", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Review request", exact: true })
+      .click();
+    await expect.poll(() => state.reviewedPosts.length).toBe(1);
+    await input.fill(newerDraft);
+    gate.release();
+    await expect(selected(page).getByRole("status")).toHaveText("Queued");
+    const admissionReads = state.workspaceReads;
+    state.workspaceMessages = [
+      { id: "published-user", role: "user", text: request },
+      {
+        id: "published-answer",
+        role: "assistant",
+        text: "Breadth-first search visits nodes level by level.",
+        model: "synthetic-devstral:latest",
+        cost: 0,
+        input_tokens: 205,
+        output_tokens: 17,
+      },
+    ];
+    state.runs[0] = {
+      ...state.runs[0],
+      state: "answered",
+      chat_route: { ...state.runs[0].chat_route!, decision: "direct" },
+    };
+    await focus(page);
+    await expect(selected(page).getByRole("status")).toHaveText(
+      "Direct reply recorded",
+    );
+    expect(state.workspaceReads).toBe(admissionReads);
+    if (returnViaLink) {
+      const link = selected(page).getByRole("link", {
+        name: "Open originating conversation",
+      });
+      for (const modifier of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) {
+        const applicationPrevented = await link.evaluate((element, key) => {
+          let prevented = true;
+          // Observe after React handles the click, then suppress native navigation in this check.
+          window.addEventListener(
+            "click",
+            (event) => {
+              prevented = event.defaultPrevented;
+              event.preventDefault();
+            },
+            { once: true },
+          );
+          element.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              button: 0,
+              [key]: true,
+            }),
+          );
+          return prevented;
+        }, modifier);
+        expect(applicationPrevented).toBe(false);
+      }
+      await selected(page)
+        .getByRole("link", { name: "Open originating conversation" })
+        .click();
+    } else
+      await page
+        .getByRole("button", { name: "Workspace", exact: true })
+        .click();
+    await expect(
+      page.getByText("Breadth-first search visits nodes level by level.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByText(request, { exact: true })).toBeVisible();
+    await expect(input).toHaveValue(newerDraft);
+    expect(new URL(page.url()).searchParams.has("research_run")).toBe(false);
+    await expect(
+      page.getByRole("button", {
+        name: "Choose model: synthetic-devstral:latest",
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(state.reviewedPosts).toHaveLength(1);
+  });
+}
+
+for (const outcome of [
+  "success",
+  "failure",
+  "missing",
+  "superseded",
+  "other-page",
+] as const) {
+  test(`originating conversation waits for a different chat before enabling submission: ${outcome}`, async ({
+    page,
+  }) => {
+    const run = {
+      ...recorded(),
+      chat_id: chatId,
+      chat_route: {
+        decision: "direct" as const,
+        direct_memory_allowed: true,
+        model: "synthetic-ollama:latest",
+      },
+    };
+    const state = await fixture(page, [run], true);
+    const gate = deferred();
+    let originRead = false;
+    let lastWorkspace: Workspace;
+    state.workspace = async (route, workspace) => {
+      const requested = new URL(route.request().url()).searchParams.get(
+        "chat_id",
+      );
+      workspace.active_chat_id = requested === chatId ? chatId : secondId;
+      workspace.chats = [
+        {
+          ...workspace.chats[0],
+          id: chatId,
+          title: "Originating conversation",
+        },
+        { ...workspace.chats[0], id: secondId, title: "Previous conversation" },
+      ];
+      if (requested === chatId) {
+        originRead = true;
+        await gate.promise;
+        if (outcome === "failure")
+          return route.fulfill({
+            status: 503,
+            json: { detail: "Origin read failed." },
+          });
+        if (outcome === "missing") workspace.active_chat_id = secondId;
+      }
+      lastWorkspace = workspace;
+      await route.fulfill({ json: workspace });
+    };
+    await page.goto(`/?chat=${secondId}`);
+    const input = page.getByRole("textbox", { name: "Message Maestro" });
+    const draft = "Keep this draft while opening its originating conversation.";
+    await input.fill(draft);
+    await page.getByRole("button", { name: "Choose model:" }).click();
+    await page
+      .getByRole("button", { name: "synthetic-devstral:latest", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Research", exact: true }).click();
+    await selected(page)
+      .getByRole("link", { name: "Open originating conversation" })
+      .click();
+    await expect.poll(() => originRead).toBe(true);
+    await expect(page).toHaveURL(new RegExp(`chat=${secondId}`));
+    if (outcome === "superseded") {
+      // A newer page navigation supersedes the pending originating-chat read.
+      await page
+        .getByRole("button", { name: "Workspace", exact: true })
+        .click();
+      await expect(input).toHaveValue(draft);
+      await expect(
+        page.getByRole("button", { name: "Send message", exact: true }),
+      ).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Review request", exact: true }),
+      ).toBeDisabled();
+    } else {
+      await expect(input).toHaveCount(0);
+      if (outcome === "other-page")
+        await page
+          .getByRole("button", { name: "Tasks 0", exact: true })
+          .click();
+    }
+    gate.release();
+    if (outcome === "other-page") {
+      await expect(
+        page.getByRole("button", { name: "New chat", exact: true }),
+      ).toBeEnabled();
+      await expect(
+        page.getByRole("heading", { name: "Tasks", exact: true }),
+      ).toBeVisible();
+    }
+    if (outcome === "success") {
+      await expect(
+        page.getByRole("button", {
+          name: "Open chat: Originating conversation",
+          exact: true,
+        }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(page).toHaveURL(new RegExp(`chat=${chatId}`));
+      await expect(
+        page.getByRole("button", { name: "Send message", exact: true }),
+      ).toBeEnabled();
+    } else {
+      if (outcome === "failure" || outcome === "missing") {
+        await expect(page.getByRole("alert")).toContainText(
+          outcome === "failure"
+            ? "Origin read failed."
+            : "This conversation is unavailable.",
+        );
+        await page
+          .getByRole("button", { name: "Workspace", exact: true })
+          .click();
+      }
+      if (outcome === "other-page")
+        await page
+          .getByRole("button", { name: "Workspace", exact: true })
+          .click();
+      await expect(page).toHaveURL(new RegExp(`chat=${secondId}`));
+      await expect(
+        page.getByRole("button", {
+          name: "Open chat: Previous conversation",
+          exact: true,
+        }),
+      ).toHaveAttribute("aria-pressed", "true");
+    }
+    await expect(input).toHaveValue(draft);
+    await expect(
+      page.getByRole("button", {
+        name: "Choose model: synthetic-devstral:latest",
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(state.reviewedPosts).toHaveLength(0);
+    // Capture the actual ordinary-send target without mutating the preview backend.
+    let submittedChat = "";
+    await page.route("**/api/chat", async (route) => {
+      submittedChat = route.request().postDataJSON().chat_id;
+      await route.fulfill({ json: lastWorkspace });
+    });
+    await page
+      .getByRole("button", { name: "Send message", exact: true })
+      .click();
+    await expect
+      .poll(() => submittedChat)
+      .toBe(outcome === "success" ? chatId : secondId);
+    await expect(input).toHaveValue("");
+  });
+}
+
+test("successful reviewed admission selects the submitted run after Research first opens older history", async ({
   page,
 }) => {
-  const state = await fixture(page, [], true);
+  const older = recorded(secondId, "partial");
+  const state = await fixture(page, [older], true);
   const gate = deferred();
   state.reviewed = async (route, run) => {
+    state.runs = [older];
     await gate.promise;
+    state.runs = [run, older];
     await route.fulfill({ status: 202, json: { run, created: true } });
   };
   await page.goto(`/?chat=${chatId}`);
-  const input = page.getByRole("textbox", { name: "Message Maestro" });
-  const request = "Explain breadth-first search in two sentences.";
-  const newerDraft = "Keep this newer draft for the next request.";
-  await input.fill(request);
-  await page.getByRole("button", { name: "Choose model:" }).click();
   await page
-    .getByRole("button", { name: "synthetic-devstral:latest", exact: true })
-    .click();
+    .getByRole("textbox", { name: "Message Maestro" })
+    .fill("Open this newly admitted request's progress.");
   await page
     .getByRole("button", { name: "Review request", exact: true })
     .click();
   await expect.poll(() => state.reviewedPosts.length).toBe(1);
-  await input.fill(newerDraft);
+  await page.getByRole("button", { name: "Research", exact: true }).click();
+  await expect(
+    selected(page).getByText(secondId, { exact: true }),
+  ).toBeVisible();
+  const admission = page.waitForResponse("**/api/chat/reviewed");
   gate.release();
-  await expect(selected(page).getByRole("status")).toHaveText("Queued");
-  const admissionReads = state.workspaceReads;
-  state.workspaceMessages = [
-    { id: "published-user", role: "user", text: request },
-    {
-      id: "published-answer",
-      role: "assistant",
-      text: "Breadth-first search visits nodes level by level.",
-      model: "synthetic-devstral:latest",
-      cost: 0,
-      input_tokens: 205,
-      output_tokens: 17,
-    },
-  ];
-  state.runs[0] = {
-    ...state.runs[0],
-    state: "answered",
-    chat_route: { ...state.runs[0].chat_route!, decision: "direct" },
-  };
+  await admission;
+  await expect(
+    page.getByText("Request recorded. Follow it in Research.", { exact: true }),
+  ).toBeVisible();
   await focus(page);
-  await expect(selected(page).getByRole("status")).toHaveText(
-    "Direct reply recorded",
-  );
-  expect(state.workspaceReads).toBe(admissionReads);
-  await page.getByRole("button", { name: "Workspace", exact: true }).click();
   await expect(
-    page.getByText("Breadth-first search visits nodes level by level.", {
-      exact: true,
-    }),
+    selected(page).getByText(firstId, { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(request, { exact: true })).toBeVisible();
-  await expect(input).toHaveValue(newerDraft);
-  await expect(
-    page.getByRole("button", {
-      name: "Choose model: synthetic-devstral:latest",
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(selected(page).getByRole("status")).toHaveText("Queued");
   expect(state.reviewedPosts).toHaveLength(1);
+  expect(state.posts).toHaveLength(0);
+  expect(
+    await page.evaluate(() =>
+      sessionStorage.getItem("maestro.research.pending"),
+    ),
+  ).toBeNull();
 });
 
 test("late reviewed-chat admission preserves a newer identical Workspace draft", async ({

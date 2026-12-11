@@ -648,6 +648,35 @@ export default function App() {
     setPage(next);
     setMobileNav(false);
   }
+  async function openResearchChat(id: string) {
+    if (busy) return;
+    const revision = ++workspaceRevision.current;
+    setBusy("select-chat");
+    setError("");
+    try {
+      const next = await api.loadWorkspace(id);
+      if (
+        workspaceRevision.current !== revision ||
+        currentPage.current !== "research"
+      )
+        return;
+      if (next.active_chat_id !== id)
+        throw new Error("This conversation is unavailable.");
+      applyWorkspace(next);
+      setReplyId("");
+      navigate("workspace");
+    } catch (reason) {
+      if (
+        workspaceRevision.current === revision &&
+        currentPage.current === "research"
+      )
+        setError(
+          reason instanceof Error ? reason.message : "Please try again.",
+        );
+    } finally {
+      setBusy((current) => (current === "select-chat" ? "" : current));
+    }
+  }
   async function switchChat(action: () => Promise<Workspace>) {
     if (await perform("select-chat", action, undefined, true)) {
       setReplyId("");
@@ -733,7 +762,6 @@ export default function App() {
           throw new Error("The submission response was not confirmed.");
         runId = run.id;
         unconfirmed = false;
-        resolvePendingResearch(submissionId);
       } catch (reason) {
         if (
           reason instanceof Error &&
@@ -1321,7 +1349,12 @@ export default function App() {
             onOpenSettings={() => navigate("settings")}
           />
         )}
-        {page === "research" && <Research chatId={workspace.active_chat_id} />}
+        {page === "research" && (
+          <Research
+            chatId={workspace.active_chat_id}
+            onOpenChat={openResearchChat}
+          />
+        )}
         {reflectionVisible && (
           <main className="page-content" hidden={page !== "settings"}>
             <div className="page-heading">
