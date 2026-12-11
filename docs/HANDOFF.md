@@ -1,8 +1,15 @@
 # Maestro session handoff
 
-Checkpoint: 2026-12-11, Europe/Stockholm. PR #69's reproduced intermediate-credential publication defect is fixed and independently reviewed at `66eb52b`; fresh GitHub review and a separate human merge decision remain. Check live GitHub and follow `AGENTS.md`.
+Checkpoint: 2026-12-11, Europe/Stockholm. User-approved API/validation PR #69 is delivered; UI #61 is next against main. Check live GitHub and follow `AGENTS.md`.
 
-## Current increment: retain successful provider snapshots through publication
+## Current delivery: PR #69 API and validation
+
+- The user approved exact head **`9fe9ea71b35ab62c736e76e2b40b38eae44bc38e`**. PR #69 merged as **`e2fcc84e0751d7eeb526d52e31526c3e8cbb1117`**, with parents `ad000eb` / `9fe9ea7` and exact approved tree **`824abdde537fd3eea108a1b07749861ae71d5e6e`**. Fresh Copilot review **`6307244527`** at that head reports no actionable issues and has zero inline comments; independent implementation/integration reviews are clear.
+- Source identity retains **1,061 backend tests (254.485s)** and **59 focused checks (11.886s)**. The unchanged combined UI candidate also passes **140 browser tests (1.6m)** and the production build. These checks use synthetic providers; no unchanged-source repeat, live inference/search/account call or deployment was needed for delivery. The credential fix below extends only the internal successful-stage result contract, with application **+10/-6**, tests **+103/-1**, README **+1/-1**, HANDOFF separate and no new service/dependency/datastore.
+- #61 at **`92f3c9bf215014a4966d670c85987d52da6f1b11`** inherits the fixed API and is now retargeted to main. Fresh review **`6307270863`** raises two UI findings: pending identity can clear before selecting the new run, and the originating-conversation link reloads the app and loses a preserved draft/model choice. Reproduce and resolve these before its own human merge decision; #61 remains draft/unmerged. Documentation PR #71 reconciles the architecture/current-state descriptions and records the agreed future autonomy/privacy policy. No other PR merge is approved.
+- Ordinary Send and routing/model defaults remain unchanged. Routing #38 stays **6/10**, with **41/41** attempts spent; default cutover/caller migration and #31 remain gated. Future background research stays within explicitly approved topics/budgets; remote delegates default to public/synthetic material, with separate task-specific approval for private context. That is product direction, not a new running background task or live-call allowance.
+
+## Historical December 11 fix: retain successful provider snapshots through publication
 
 - Source commit **`66eb52bdd1c81f424e8edbcb7cfc1c887877bab5`** retains the final provider credential-screen union in the internal owned-stage success result. Routing and direct execution retain that ephemeral tuple before a fallible post-call credential read, and route snapshots survive the following direct stage. No credential registry, persistence, dependency, datastore or broader failure-path retention is introduced. Ordinary chat/reflection result contracts are unchanged.
 - Seven new API/storage regressions cover intermediate credentials during direct and clarification, route-to-direct retention, both final-provider-only snapshots, post-call read failure and a safe manual-title control. The unsafe cases reproduce against the old source; the safe manual-title control passes. Tests inspect SQLite/API absence, reflection rollback, actual usage, zero holds and no replay using fake transports and disposable workspaces.
@@ -92,8 +99,8 @@ The user previously waived new GitHub/Copilot requests because its budget is exh
 
 ## Next steps
 
-1. The intermediate-credential fix and README correction are implemented and independently reviewed at `66eb52b`. Obtain fresh GitHub review, then request the separate human merge decision for the exact published #69 head. Preserve previous failed and accepted receipts; #59/#60 are delivered.
-2. #69 includes #70/#66/#67; #64 is delivered with #60. UI #61 was refreshed at `5723059` against the now-blocked API source and needs any eventual fix integrated and reviewed. Each PR still requires separate human merge approval. Resolve #38's routing gate before default cutover/caller migration, then perform #31 removal-only cleanup after migration passes.
+1. #69 and its intermediate-credential fix are delivered with the exact approval/review/tree evidence above. Preserve previous failed and accepted receipts; #59/#60 remain delivered.
+2. Reproduce and resolve #61's two fresh UI findings, add focused regressions, and obtain independent/fresh GitHub review before its separate human merge decision against main. Its backend matches the fixed API; the earlier 140-browser/build result predates these fixes. #69 includes #70/#66/#67; #64 is delivered with #60. Resolve #38's routing gate before default cutover/caller migration, then perform #31 removal-only cleanup after migration passes.
 3. Routing #38 and retirement #31 remain gated by the unchanged measured quality requirements and human approval. The full routing corpus is 6/10 and all 41 approved local attempts are spent. Any further live experiment needs a new bounded purpose, independent review and applicable authorization.
 
 ## Working bounds
