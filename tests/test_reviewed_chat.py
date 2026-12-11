@@ -618,6 +618,108 @@ class ReviewedChatTests(unittest.TestCase):
     def test_normalized_title_keeps_observed_credentials_screened_during_rotation(self):
         self.assert_normalized_title_withheld(rotate=True)
 
+    def assert_intermediate_title_withheld(self, *, clarify=False, observed_stage="direct", final_screen=False,
+                                          fail_post_read=False, manual=False):
+        from backend.provider import screen_research_content
+
+        marker = "Reviewed request" if fail_post_read else "synthetic intermediate ABC key"
+        self.archive.keys[ENDPOINT] = "synthetic initial unrelated key"
+        if clarify:
+            self.route = "clarify"
+            self.assessment = {"version": 1, "decision": "clarify", "subjects": [], "items": [], "constraints": [],
+                               "clarifications": [{"kind": "security", "item_ids": [], "quote": "ABC"}]}
+        with backend.workspace_transaction() as state:
+            state.setdefault("work_config", {}).update(enabled=True, idle_seconds=3600)
+            if manual:
+                backend.selected_chat(state, self.chat_id).update(title="My reviewed chat", title_source="manual")
+        original_title = backend.selected_chat(backend.read_workspace(), self.chat_id)["title"]
+        observed, failed_reads = [], []
+        source_secrets = backend.source_secrets
+
+        def transport(config, path, payload, deadline):
+            if path == "/api/show" and not final_screen:
+                with closing(sqlite3.connect(backend.DATABASE)) as db:
+                    active = db.execute("SELECT kind FROM research_stages WHERE state='reserved'").fetchone()
+                if active and active[0] == observed_stage:
+                    self.archive.keys[ENDPOINT] = marker
+                    observed.append("metadata")
+            return self.inference(config, path, payload, deadline)
+
+        def rotate(payload):
+            self.archive.keys[ENDPOINT] = marker if final_screen else "synthetic final unrelated key"
+            observed.append("inference")
+
+        def screen(packet, instructions, messages, state, output=None, *, secrets=()):
+            retained = screen_research_content(packet, instructions, messages, state, output, secrets=secrets)
+            if final_screen and output is not None and packet["kind"] == observed_stage:
+                self.archive.keys[ENDPOINT] = "synthetic final unrelated key"
+                observed.append("final_screen")
+            return retained
+
+        def read_secrets(*args, **kwargs):
+            if fail_post_read and "inference" in observed and not failed_reads:
+                failed_reads.append(True)
+                raise OSError("Synthetic credential read unavailable after completed inference.")
+            return source_secrets(*args, **kwargs)
+
+        if observed_stage == "route":
+            self.route_hook = rotate
+        else:
+            self.direct_hook = rotate
+        payload = self.payload(text="What is ABC?" if fail_post_read else "synthetic\nintermediate\tABC key")
+        with patch("backend.provider.background_network", side_effect=transport), \
+                patch("backend.provider.screen_research_content", side_effect=screen), \
+                patch.object(backend, "source_secrets", side_effect=read_secrets):
+            admitted = self.post(payload)
+        run = self.requirements.get(admitted["run"]["id"])
+        self.assertIn("final_screen" if final_screen else "metadata", observed)
+        self.assertEqual(len(failed_reads), int(fail_post_read))
+        safe_success = manual and not fail_post_read
+        self.assertEqual(run["state"], ("clarification" if clarify else "answered") if safe_success else "failed")
+        chat = backend.selected_chat(backend.read_workspace(), self.chat_id)
+        self.assertEqual(chat["title"], original_title if fail_post_read else "My reviewed chat" if manual else "Reviewed request")
+        if fail_post_read:
+            self.assertFalse(run["chat_route"]["published"])
+            self.assertEqual(self.messages(), [])
+        elif not safe_success:
+            self.assertNotIn(self.reply, [message["text"] for message in self.messages()])
+            self.assertFalse(self.messages()[0]["reflection_eligible"])
+        response = self.client.get("/api/workspace")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn(marker, response.text)
+        self.assertNotIn("research_secrets", response.text)
+        with closing(sqlite3.connect(backend.DATABASE)) as db:
+            self.assertNotIn(marker, "\n".join(db.iterdump()))
+            if not safe_success:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM reflection_jobs WHERE chat_id=?", (self.chat_id,)).fetchone()[0], 0)
+        calls = 1 if clarify or fail_post_read and observed_stage == "route" else 2
+        self.assert_usage(run, calls)
+        self.assertTrue(all(entry["status"] == "settled" for entry in backend.provider().read_state()["ledger"]))
+        self.assertFalse(self.post(payload)["created"])
+        backend.execute_research_run(run["id"])
+        self.assertEqual(len(self.calls), calls)
+
+    def test_direct_retains_intermediate_provider_credential_for_publication(self):
+        self.assert_intermediate_title_withheld()
+
+    def test_direct_retains_route_credential_through_the_second_stage(self):
+        self.assert_intermediate_title_withheld(observed_stage="route")
+
+    def test_clarification_retains_intermediate_provider_credential_for_publication(self):
+        self.assert_intermediate_title_withheld(clarify=True, observed_stage="route")
+
+    def test_direct_retains_credential_first_observed_by_final_provider_screen(self):
+        self.assert_intermediate_title_withheld(final_screen=True)
+
+    def test_clarification_retains_credential_first_observed_by_final_provider_screen(self):
+        self.assert_intermediate_title_withheld(clarify=True, observed_stage="route", final_screen=True)
+
+    def test_post_call_credential_read_failure_retains_provider_snapshots(self):
+        self.assert_intermediate_title_withheld(clarify=True, observed_stage="route", final_screen=True, fail_post_read=True)
+
+    def test_intermediate_credential_rotation_preserves_safe_manual_title(self):
+        self.assert_intermediate_title_withheld(manual=True)
+
     def assert_research_rotation_safe(self, *, failure=None, rotate_stage=None, malformed=False, rewrite=False, cancel=False, manual=False):
         self.route = "research"
         self.fixture.capture()

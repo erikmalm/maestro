@@ -120,7 +120,7 @@ Direct replies and clarification appear in the original conversation. Research l
 
 The opt-in `POST /api/chat/reviewed` endpoint accepts an opaque submission ID, the original text, originating chat ID and selected model under the existing session/CSRF checks. One owned memory-free assessment chooses direct, clarification or Research; ordinary Send stays unchanged. Direct recall remains local and respects the captured privacy policy. Research uses the existing stages and cumulative allowances.
 
-This API slice includes pre-dispatch memory withdrawal/revision checks and atomic bounded chat publication. The Workspace **Review request** action uses this API, and routing quality checks remain explicit opt-in commands described below. No default rollout or caller retirement is included. Hosted capture and exact saved-source reuse are delivered. Measured routing remains 6/10 and all 41 approved local attempts are spent; default cutover and caller retirement remain gated by routing acceptance and human approval.
+This API slice includes pre-dispatch memory withdrawal/revision checks, atomic bounded chat publication and the consolidated routing quality runner/corpus. The Workspace **Review request** action uses this API; routing quality checks remain explicit opt-in commands. No default rollout or caller retirement is included. The frozen routing trial produced valid results for six of ten requests, with all 41 approved local attempts spent; this is not a factual-accuracy score. Hosted capture/exact saved-source reuse (#59) and bounded correction (#60) are delivered on main. Routing quality and each PR's review/merge decision remain separate gates.
 
 ## Private memory
 
