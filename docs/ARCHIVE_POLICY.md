@@ -2,7 +2,7 @@
 
 Checkpoint: 2026-11-27, main `9743c3e`. This is the merged archive foundation extracted from superseded PR #8. `backend/context_policy.py` contains pure source-policy validation (R8-03a) and capture-manifest validation/projection (R8-03d); `backend/storage.py` provides bounded file access/publication (R8-03b) and local ownership/inventory (R8-03c). `backend/context_store.py` integrates configuration, capture/private indexing and pinned readback (R8-03e), plus merged #22's bounded local candidate lookup. `backend/app.py` adds configuration/status API and runtime ownership (R8-03f); the merged saved-evidence research stages through #27/PR #54 and internal acquisition journal #28/PR #55 reuse these storage and source checks. Public Research remains saved-evidence-only with zero hosted searches. This unmerged branch, [PR #57](https://github.com/erikmalm/maestro/pull/57) (`feat/bounded-source-content`), adds the narrow #36 capture/storage safety candidate on documentation baseline `93bd9c1`; #29 later supplies a separate untruncated targeted acquisition client and connects public research acquisition; archive deletion and reconstruction endpoints remain separate work. See the [current delivery sequence](../DEVELOPMENT_PLAN.md#next-delivery-sequence).
 
-### Private index size reporting (#20 candidate)
+### Private index size reporting (#20)
 
 The existing status API adds `private_index_file_bytes`: sampled logical lengths
 of `context/index.sqlite3` and its `-journal`, `-wal` and `-shm` companions. Confirmed
@@ -11,10 +11,30 @@ null. The measurement checks ancestor metadata and these four names without
 opening file contents, scanning the archive or creating storage. Concurrent file
 changes can affect the snapshot; it is not a physical disk-allocation measurement.
 
-Settings and Evidence distinguish that total from recorded logical archive bytes,
-unmeasured local archive/staging allocation and unknown cloud quota. Temporary
-archive files already contribute to recorded archive bytes. Neither the configured
-allowance nor these counters establishes cloud capacity or upload completion.
+The allocation follow-up adds nullable `private_index_allocated_bytes` for the same
+four names. Windows queries the filesystem's `AllocationSize` using metadata-only
+handles with desired access zero, `OPEN_EXISTING`, `OPEN_REPARSE_POINT` and
+`OPEN_NO_RECALL`; unsafe handle attributes are checked before and after the size
+query, and every acquired handle has `CloseHandle` attempted; a close failure makes
+the sample unknown. Other platforms use `st_blocks * 512`
+when supported. These primitives report allocation without reading file data;
+see [Windows metadata access](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew),
+[allocation information](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_standard_info)
+and [Python block counts](https://docs.python.org/3.13/library/os.html#os.stat_result.st_blocks).
+
+Existing ancestor/file guards remain. Confirmed absent files contribute zero; an
+unsafe, unsupported, observably inconsistent or failed sample makes the whole allocation total unknown,
+without publishing a partial sum. Multiply-linked files are unknown rather than
+potentially counting shared allocation twice. No rounding estimate replaces an
+unknown or valid zero. Allocation is an optional sample: failure does not alter
+logical bytes, index readiness, indexed-source counts or existing archive errors.
+
+Settings and Evidence show logical lengths and filesystem-reported allocation
+separately. This remains a snapshot, not protection against hostile ancestor
+replacement, proof of cloud residency, unique physical disk use or filesystem
+overhead. Local archive/staging allocation stays unmeasured and cloud quota stays
+unknown. Temporary archive files already contribute to recorded archive bytes.
+No source traversal, hydration, eviction, migration or provider call is added.
 This partial accounting increment leaves #20 and #36 open.
 
 ### Bounded capture candidate (#36)

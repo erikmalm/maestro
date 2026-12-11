@@ -16,6 +16,7 @@ import time
 import uuid
 from urllib.parse import urlsplit
 
+from backend.file_allocation import UNAVAILABLE_ATTRIBUTES as INDEX_UNAVAILABLE_ATTRIBUTES, allocated_file_bytes
 from backend.context_policy import (
     DEFAULT, HASH, ID, MANIFEST_BYTES, MAX_ARCHIVE_ITEMS, SCHEMA, SOURCE_BYTES, capture_source,
     configuration, contains_source_secret, contains_url_secret, eligible,
@@ -33,9 +34,6 @@ CANDIDATE_SQL_STEPS = 10000000
 CANDIDATE_MAP_BYTES = 4096
 CANDIDATE_BODY_BYTES = 2 * 1024 * 1024
 INDEX_RESERVE_OVERHEAD = 65536
-# Windows reparse/offline/recall attributes: metadata alone cannot establish
-# a regular, fully local file. Never open these paths to measure their size.
-INDEX_UNAVAILABLE_ATTRIBUTES = 0x400 | 0x1000 | 0x40000 | 0x400000
 
 SOURCE_LIMIT_WARNING = "A returned source exceeded its content allowance and was refused without truncation."
 CAPTURE_LIMIT_WARNING = "Returned sources exceeded this capture's content allowance. Some sources were refused without truncation."
@@ -233,8 +231,8 @@ class ContextStore:
             yield state, db
             db.execute("INSERT INTO context_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value", (json.dumps(state),))
 
-    def _index_file_bytes(self):
-        """Sample four known file lengths, without opening files or walking storage."""
+    def _index_file_bytes(self, *, allocated=False):
+        """Sample four known files; logical lengths never open handles or scan storage."""
         try:
             # Reject visible ancestor links/placeholders before probing the four
             # names. This is a metadata snapshot, not protection against races.
@@ -248,15 +246,19 @@ class ContextStore:
                     return None
             total = 0
             for suffix in ("", "-journal", "-wal", "-shm"):
+                path = self.index.with_name(self.index.name + suffix)
                 try:
-                    info = self.index.with_name(self.index.name + suffix).lstat()
+                    info = path.lstat()
                 except FileNotFoundError:
                     continue
                 if (not stat.S_ISREG(info.st_mode)
                         or getattr(info, "st_file_attributes", 0) & INDEX_UNAVAILABLE_ATTRIBUTES
                         or type(info.st_size) is not int or info.st_size < 0):
                     return None
-                total += info.st_size
+                size = allocated_file_bytes(path, info) if allocated else info.st_size
+                if type(size) is not int or size < 0:
+                    return None
+                total += size
             return total
         except (OSError, ValueError):
             return None
@@ -264,6 +266,7 @@ class ContextStore:
     def status(self):
         state = self._state()
         index_bytes = self._index_file_bytes()
+        allocated_bytes = self._index_file_bytes(allocated=True) if index_bytes is not None else None
         count = 0
         try:
             if index_bytes is None:
@@ -278,6 +281,7 @@ class ContextStore:
                 "path": str(self.archive) if self.archive else None,
                 "database_path": str(self.database), "index_path": str(self.index), "path_error": self.path_error,
                 "config": state["config"], "indexed_count": count, "private_index_file_bytes": index_bytes,
+                "private_index_allocated_bytes": allocated_bytes,
                 **{field: state[field] for field in ("missing_count", "corrupt_count", "archive_bytes", "archive_items",
                                                     "last_error", "last_indexed_at", "last_capture", "rebuild_progress")}}
 

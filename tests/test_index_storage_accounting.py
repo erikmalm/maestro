@@ -1,4 +1,5 @@
 """Private index file lengths use metadata only, in disposable synthetic storage."""
+from contextlib import closing
 from pathlib import Path
 import os
 import sqlite3
@@ -41,12 +42,55 @@ class IndexStorageAccountingTests(unittest.TestCase):
 
     def test_confirmed_missing_directory_or_files_means_zero_without_initialization(self):
         self.assertEqual(self.store._index_file_bytes(), 0)
+        self.assertEqual(self.store._index_file_bytes(allocated=True), 0)
         self.assertFalse(self.store.database.parent.exists())
         self.store.index.parent.mkdir(parents=True)
         self.assertEqual(self.store._index_file_bytes(), 0)
         self.assertFalse(self.store.index.exists())
         self.store.index.write_bytes(b"x" * 7)
         self.assertEqual(self.store._index_file_bytes(), 7)
+
+    def test_allocation_samples_only_known_files_without_body_reads_or_partial_totals(self):
+        self.files()
+        with patch("backend.context_store.allocated_file_bytes", side_effect=[4096, 0, 8192, 4096]) as measure, \
+                patch.object(Path, "open", side_effect=AssertionError("File data opened")), \
+                patch.object(os, "scandir", side_effect=AssertionError("Storage scanned")), \
+                patch.object(sqlite3, "connect", side_effect=AssertionError("Database opened")):
+            self.assertEqual(self.store._index_file_bytes(allocated=True), 16384)
+        self.assertEqual([call.args[0].name for call in measure.call_args_list],
+                         ["index.sqlite3", "index.sqlite3-journal", "index.sqlite3-wal", "index.sqlite3-shm"])
+        with patch("backend.context_store.allocated_file_bytes", side_effect=[4096, None]):
+            self.assertIsNone(self.store._index_file_bytes(allocated=True))
+        self.assertEqual(self.store._index_file_bytes(), 60)
+
+    def test_unsafe_ancestor_or_file_never_reaches_allocation_adapter(self):
+        self.files()
+        original = Path.lstat
+        for target in (self.store.index.parent, self.store.index):
+            def unsafe(path, *args, **kwargs):
+                info = original(path, *args, **kwargs)
+                return SimpleNamespace(st_mode=info.st_mode, st_size=info.st_size,
+                    st_file_attributes=0x40000) if path == target else info
+            with self.subTest(target=target), patch.object(Path, "lstat", new=unsafe), \
+                    patch("backend.context_store.allocated_file_bytes") as measure:
+                self.assertIsNone(self.store._index_file_bytes(allocated=True))
+                measure.assert_not_called()
+
+    def test_unknown_allocation_does_not_change_readiness_logical_count_or_existing_error(self):
+        self.store.index.parent.mkdir(parents=True)
+        with closing(sqlite3.connect(self.store.index)) as db, db:
+            db.execute("CREATE TABLE captures(id INTEGER)")
+            db.execute("INSERT INTO captures VALUES(1)")
+        state = self.store._state()
+        for error in (None, "An earlier archive operation failed."):
+            with self.subTest(error=error), patch.object(self.store, "_state", return_value={**state, "last_error": error}):
+                before = self.store.status()
+                with patch("backend.context_store.allocated_file_bytes", return_value=None):
+                    after = self.store.status()
+                self.assertIsNone(after["private_index_allocated_bytes"])
+                for field in ("private_index_file_bytes", "indexed_count", "available", "last_error"):
+                    self.assertEqual(after[field], before[field])
+                self.assertEqual(after["indexed_count"], 1)
 
     def test_permission_errors_do_not_publish_partial_or_zero_totals(self):
         self.files()

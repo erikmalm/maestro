@@ -290,6 +290,7 @@ export type ContextArchive = {
   indexed_count: number;
   archive_bytes: number;
   private_index_file_bytes: number | null;
+  private_index_allocated_bytes: number | null;
   archive_items: number;
   missing_count: number;
   corrupt_count: number;
