@@ -63,6 +63,7 @@ class ArchiveStatusTests(unittest.TestCase):
                 self.assertIsNone(status["path_error"])
                 self.assertIsNone(status["config_error"])
                 self.assertFalse(status["config"]["enabled"])
+                self.assertEqual(status["private_index_allocated_bytes"], 0)
             self.assertEqual(self.snapshot(), before)
             self.assertFalse(self.archive.exists())
             self.assertFalse((self.private / "context").exists())
@@ -85,8 +86,10 @@ class ArchiveStatusTests(unittest.TestCase):
             response = client.put("/api/context", json=configured, headers=headers)
             self.assertEqual(response.status_code, 200, response.text)
             self.capture()
+            self.enterContext(patch("backend.context_store.allocated_file_bytes", return_value=4096))
             original = client.get("/api/context").json()
             self.assertGreater(original["private_index_file_bytes"], 0)
+            self.assertGreater(original["private_index_allocated_bytes"], 0)
             before = self.snapshot()
             self.keys[ENDPOINT] = "reports.example.org"
             for path in ("/api/context", "/api/workspace"):
@@ -96,6 +99,7 @@ class ArchiveStatusTests(unittest.TestCase):
                 self.assertIsNone(status["config"])
                 self.assertTrue(status["config_error"])
                 self.assertEqual(status["private_index_file_bytes"], original["private_index_file_bytes"])
+                self.assertEqual(status["private_index_allocated_bytes"], original["private_index_allocated_bytes"])
                 self.assertNotIn("reports.example.org", response.text)
             self.assertEqual(backend.context_store()._state()["config"], original["config"])
             self.assertEqual(self.snapshot(), before)

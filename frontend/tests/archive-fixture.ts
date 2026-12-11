@@ -24,6 +24,7 @@ const unconfiguredArchive: ContextArchive = {
   indexed_count: 0,
   archive_bytes: 0,
   private_index_file_bytes: 0,
+  private_index_allocated_bytes: 0,
   archive_items: 0,
   missing_count: 0,
   corrupt_count: 0,

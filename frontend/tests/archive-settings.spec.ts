@@ -24,6 +24,7 @@ const initial = {
   indexed_count: 0,
   archive_bytes: 0,
   private_index_file_bytes: 0,
+  private_index_allocated_bytes: 0 as number | null,
   archive_items: 0,
   missing_count: 0,
   corrupt_count: 0,
@@ -219,13 +220,14 @@ test("archive paths and zero counts connect Evidence to settings; keyboard toggl
   expect(requests.reads).toBeGreaterThanOrEqual(2);
 });
 
-test("storage labels separate logical file sizes from unmeasured allocation and unknown cloud quota", async ({
+test("storage labels separate logical sizes, measured index allocation and unknown storage", async ({
   page,
 }) => {
   let server: Archive = {
     ...structuredClone(initial),
     archive_bytes: 12345,
     private_index_file_bytes: 6789,
+    private_index_allocated_bytes: 8192,
   };
   const requests = await archiveFixture(page, () => ({ body: server }));
   await page.getByRole("button", { name: "Evidence", exact: true }).click();
@@ -237,19 +239,54 @@ test("storage labels separate logical file sizes from unmeasured allocation and 
       .locator("dd");
   await expect(value("Recorded logical archive bytes")).toHaveText("12,345");
   await expect(value("Private index file bytes (logical)")).toHaveText("6,789");
+  await expect(
+    value("Private index allocation (filesystem-reported)"),
+  ).toHaveText("8,192");
   await expect(value("Local archive allocation")).toHaveText("Not measured");
   await expect(value("Staging allocation")).toHaveText("Not measured");
   await expect(value("Cloud quota")).toHaveText("Unknown");
+  await card.screenshot({
+    path: test.info().outputPath("index-allocation-desktop.png"),
+  });
   await expect(
     card.getByText(/Cloud quota and upload completion are unknown/),
   ).toBeVisible();
+  await expect(
+    card.getByText(
+      /Index allocation is filesystem-reported bytes for the private index files only/,
+    ),
+  ).toBeVisible();
   await card.getByRole("button", { name: "Open archive settings" }).click();
   await expect(value("Private index file bytes (logical)")).toHaveText("6,789");
-  server = { ...server, private_index_file_bytes: null };
+  await expect(
+    value("Private index allocation (filesystem-reported)"),
+  ).toHaveText("8,192");
+  server = { ...server, private_index_allocated_bytes: 0 };
+  await focusReturn(page);
+  await expect(
+    value("Private index allocation (filesystem-reported)"),
+  ).toHaveText("0");
+  server = {
+    ...server,
+    private_index_file_bytes: null,
+    private_index_allocated_bytes: null,
+  };
   await focusReturn(page);
   await expect(value("Private index file bytes (logical)")).toHaveText(
     "Unknown",
   );
+  await expect(
+    value("Private index allocation (filesystem-reported)"),
+  ).toHaveText("Unknown");
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await card.screenshot({
+    path: test.info().outputPath("index-allocation-mobile.png"),
+  });
   expect(requests.writes).toEqual([]);
 });
 

@@ -84,6 +84,10 @@ export default function ArchiveSettings({
                 "Private index file bytes (logical)",
                 count(status.private_index_file_bytes),
               ],
+              [
+                "Private index allocation (filesystem-reported)",
+                count(status.private_index_allocated_bytes),
+              ],
               ["Local archive allocation", "Not measured"],
               ["Staging allocation", "Not measured"],
               ["Cloud quota", "Unknown"],
@@ -122,9 +126,10 @@ export default function ArchiveSettings({
             ))}
           </dl>
           <p className="form-note">
-            Logical file sizes do not show disk allocation. Recorded archive
-            bytes include temporary files. Cloud quota and upload completion are
-            unknown.
+            Index allocation is filesystem-reported bytes for the private index
+            files only. Logical file sizes do not show disk allocation. Recorded
+            archive bytes include temporary files. Cloud quota and upload
+            completion are unknown.
           </p>
           {editable && (
             <p className="form-note">
