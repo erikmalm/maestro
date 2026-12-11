@@ -813,6 +813,7 @@ for (const outcome of [
   "missing",
   "superseded",
   "other-page",
+  "round-trip",
 ] as const) {
   test(`originating conversation waits for a different chat before enabling submission: ${outcome}`, async ({
     page,
@@ -884,9 +885,13 @@ for (const outcome of [
       ).toBeDisabled();
     } else {
       await expect(input).toHaveCount(0);
-      if (outcome === "other-page")
+      if (outcome === "other-page" || outcome === "round-trip")
         await page
           .getByRole("button", { name: "Tasks 0", exact: true })
+          .click();
+      if (outcome === "round-trip")
+        await page
+          .getByRole("button", { name: "Research", exact: true })
           .click();
     }
     gate.release();
@@ -896,6 +901,14 @@ for (const outcome of [
       ).toBeEnabled();
       await expect(
         page.getByRole("heading", { name: "Tasks", exact: true }),
+      ).toBeVisible();
+    }
+    if (outcome === "round-trip") {
+      await expect(
+        page.getByRole("button", { name: "New chat", exact: true }),
+      ).toBeEnabled();
+      await expect(
+        page.getByRole("heading", { name: "Research", exact: true }),
       ).toBeVisible();
     }
     if (outcome === "success") {
@@ -920,7 +933,7 @@ for (const outcome of [
           .getByRole("button", { name: "Workspace", exact: true })
           .click();
       }
-      if (outcome === "other-page")
+      if (outcome === "other-page" || outcome === "round-trip")
         await page
           .getByRole("button", { name: "Workspace", exact: true })
           .click();
@@ -953,6 +966,97 @@ for (const outcome of [
       .poll(() => submittedChat)
       .toBe(outcome === "success" ? chatId : secondId);
     await expect(input).toHaveValue("");
+  });
+}
+
+for (const creationSucceeds of [true, false]) {
+  test(`reviewed submission remembers identity before chat creation: ${creationSucceeds ? "success" : "failure"}`, async ({
+    page,
+  }) => {
+    const older = recorded(secondId, "partial");
+    const state = await fixture(page, [older], true);
+    const gate = deferred();
+    let creationStarted = false;
+    let created = false;
+    let emptyWorkspace: Workspace;
+    state.workspace = async (route, workspace) => {
+      workspace.active_chat_id = created ? chatId : null;
+      if (!created) workspace.chats = [];
+      emptyWorkspace = workspace;
+      await route.fulfill({ json: workspace });
+    };
+    await page.route("**/api/chats", async (route) => {
+      creationStarted = true;
+      await gate.promise;
+      if (!creationSucceeds)
+        return route.fulfill({
+          status: 503,
+          json: { detail: "Chat creation failed." },
+        });
+      created = true;
+      await route.fulfill({
+        json: {
+          ...emptyWorkspace,
+          active_chat_id: chatId,
+          chats: [
+            {
+              id: chatId,
+              title: "Created conversation",
+              created_at: "2026-10-21",
+              updated_at: "2026-10-21",
+            },
+          ],
+        },
+      });
+    });
+    await page.goto("/");
+    const input = page.getByRole("textbox", { name: "Message Maestro" });
+    const draft =
+      "Keep the first reviewed request attached to its pending identity.";
+    await input.fill(draft);
+    await page
+      .getByRole("button", { name: "Review request", exact: true })
+      .click();
+    await expect.poll(() => creationStarted).toBe(true);
+    await expect
+      .poll(() =>
+        page.evaluate(() => sessionStorage.getItem("maestro.research.pending")),
+      )
+      .toMatch(/^[a-f0-9]{32}$/);
+    await page.getByRole("button", { name: "Research", exact: true }).click();
+    await expect(
+      selected(page).getByText(secondId, { exact: true }),
+    ).toBeVisible();
+    gate.release();
+    if (creationSucceeds) {
+      await expect.poll(() => state.reviewedPosts.length).toBe(1);
+      await expect(
+        page.getByText("Request recorded. Follow it in Research.", {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await focus(page);
+      await expect(
+        selected(page).getByText(firstId, { exact: true }),
+      ).toBeVisible();
+      expect(state.reviewedPosts[0].chat_id).toBe(chatId);
+    } else {
+      await expect(page.getByRole("alert")).toContainText(
+        "Chat creation failed.",
+      );
+      expect(state.reviewedPosts).toHaveLength(0);
+      await expect(
+        selected(page).getByText(secondId, { exact: true }),
+      ).toBeVisible();
+    }
+    await expect
+      .poll(() =>
+        page.evaluate(() => sessionStorage.getItem("maestro.research.pending")),
+      )
+      .toBeNull();
+    await page.getByRole("button", { name: "Workspace", exact: true }).click();
+    await expect(input).toHaveValue(creationSucceeds ? "" : draft);
+    expect(state.posts).toHaveLength(0);
   });
 }
 

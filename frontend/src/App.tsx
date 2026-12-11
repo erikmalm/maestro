@@ -638,6 +638,8 @@ export default function App() {
     }
   }
   function navigate(next: Page) {
+    if (page === "research" && next !== "research")
+      workspaceRevision.current += 1;
     if (next !== "workspace") setReplyId("");
     if (next !== "research") {
       const url = new URL(window.location.href);
@@ -738,16 +740,16 @@ export default function App() {
     let runId = "";
     let origin = workspace.active_chat_id;
     let unconfirmed = false;
+    rememberPendingResearch(submissionId);
     await perform("chat", async () => {
-      if (!origin) {
-        const next = await api.createChat();
-        applyWorkspace(next);
-        origin = next.active_chat_id;
-      }
-      if (!origin) throw new Error("Could not create a conversation.");
-      rememberPendingResearch(submissionId);
-      unconfirmed = true;
       try {
+        if (!origin) {
+          const next = await api.createChat();
+          applyWorkspace(next);
+          origin = next.active_chat_id;
+        }
+        if (!origin) throw new Error("Could not create a conversation.");
+        unconfirmed = true;
         const { run } = await api.reviewChatMessage({
           submission_id: submissionId,
           text: submitted,
@@ -764,10 +766,11 @@ export default function App() {
         unconfirmed = false;
       } catch (reason) {
         if (
-          reason instanceof Error &&
-          "status" in reason &&
-          typeof reason.status === "number" &&
-          reason.status < 500
+          !unconfirmed ||
+          (reason instanceof Error &&
+            "status" in reason &&
+            typeof reason.status === "number" &&
+            reason.status < 500)
         ) {
           unconfirmed = false;
           resolvePendingResearch(submissionId);
