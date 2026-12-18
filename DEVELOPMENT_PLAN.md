@@ -1,8 +1,10 @@
 # Maestro development plan
 
-Checkpoint: 2026-12-11. Main `ad000eb` includes approved #59/#60 deliveries, including #64. Hosted capture/exact saved-source reuse and bounded correction are delivered. API/validation #69 `9fe9ea7` contains the independently reviewed intermediate-credential publication fix and its fresh 1,061-backend/59-focused-check results. UI-only #61 inherits that exact API while preserving its reviewed UI/specs; the identical combined runtime passes the fresh production build and all 140 browser tests. Earlier visual inspection remains applicable to the unchanged UI. See [the handoff](docs/HANDOFF.md) for source identities and evidence.
+Current delivery instructions and source/review identities are in [the handoff](docs/HANDOFF.md). API #69 is delivered; #61's December 18 navigation repair is verified at `aa90d24` and awaiting its fresh GitHub review before a separate human merge decision. Documentation [PR #71](https://github.com/erikmalm/maestro/pull/71) reconciles the architecture and plan with this delivery, the two inherited Research refresh follow-ups and the separately proposed live pilot. Ordinary Send and routing/model defaults are unchanged. No merge or live experiment is authorized here.
 
-Routing remains **6/10**, with all **41/41 local attempts** spent. Fresh GitHub reviews and separate human approval are required for #69 then #61; default cutover/caller migration and #31 remain gated by #38. The API review has been requested once at `9fe9ea7`; request the refreshed UI head's review after publication. No new live provider call, recovery/restart, rollout or merge is authorized by this refresh. Older checkpoints below are historical.
+## Historical plan and verification before API delivery
+
+The remaining checkpoints and delivery sequence below preserve earlier design/verification context. Use the current handoff and reconciled #71 candidate for active next steps; do not repeat delivered work from these older instructions.
 
 On 2026-11-27, the maintainer submitted and visually verified two `research_answer` runs in an isolated native preview of `e34da50`, using real local `gpt-oss:20b`, 32,768 context/1,024 output tokens and `Europe/Stockholm`. The separate workspace/archive contained only the frozen fictional Acme historical source, with its revenue support at offset 2,730. All four stages used actual inference; no provider replies or run outputs were seeded.
 
