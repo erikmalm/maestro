@@ -653,7 +653,9 @@ export default function App() {
   async function openResearchChat(id: string) {
     if (busy) return;
     const revision = ++workspaceRevision.current;
-    setBusy("select-chat");
+    // Each read owns its cleanup, even after another read targets the same chat.
+    const key = `research-chat:${revision}`;
+    setBusy(key);
     setError("");
     try {
       const next = await api.loadWorkspace(id);
@@ -676,8 +678,12 @@ export default function App() {
           reason instanceof Error ? reason.message : "Please try again.",
         );
     } finally {
-      setBusy((current) => (current === "select-chat" ? "" : current));
+      setBusy((current) => (current === key ? "" : current));
     }
+  }
+  function researchSelectionChanged() {
+    workspaceRevision.current += 1;
+    setBusy((current) => (current.startsWith("research-chat:") ? "" : current));
   }
   async function switchChat(action: () => Promise<Workspace>) {
     if (await perform("select-chat", action, undefined, true)) {
@@ -1355,7 +1361,9 @@ export default function App() {
         {page === "research" && (
           <Research
             chatId={workspace.active_chat_id}
+            chatBusy={busy}
             onOpenChat={openResearchChat}
+            onSelectionChange={researchSelectionChanged}
           />
         )}
         {reflectionVisible && (

@@ -180,6 +180,10 @@
   display: grid;
   gap: 14px;
 }
+.research-detail a[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: wait;
+}
 .research-events p {
   font-size: 13px;
   line-height: 1.6;

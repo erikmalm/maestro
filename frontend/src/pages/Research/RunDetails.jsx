@@ -37,7 +37,9 @@ export default function RunDetails({
   onCancel,
   onDelete,
   onOpenChat,
+  chatBusy,
 }) {
+  const openingChat = chatBusy?.startsWith("research-chat:");
   const structured = [
     "requirements",
     "evidence_review",
@@ -128,6 +130,13 @@ export default function RunDetails({
                 {" "}
                 <a
                   href={`/?chat=${encodeURIComponent(run.chat_id)}`}
+                  aria-disabled={Boolean(busy || chatBusy) || undefined}
+                  aria-busy={openingChat || undefined}
+                  title={
+                    busy || chatBusy
+                      ? "Wait for the current action to finish."
+                      : undefined
+                  }
                   onClick={(event) => {
                     if (
                       onOpenChat &&
@@ -139,11 +148,13 @@ export default function RunDetails({
                       !event.altKey
                     ) {
                       event.preventDefault();
-                      onOpenChat(run.chat_id);
+                      if (!busy && !chatBusy) onOpenChat(run.chat_id);
                     }
                   }}
                 >
-                  Open originating conversation
+                  {openingChat
+                    ? "Opening conversation…"
+                    : "Open originating conversation"}
                 </a>
                 .
               </>

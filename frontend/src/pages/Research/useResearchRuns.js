@@ -42,7 +42,7 @@ const terminalStates = new Set([
   "interrupted",
 ]);
 
-export default function useResearchRuns(chatId) {
+export default function useResearchRuns(chatId, onSelectionChange) {
   const [request, setRequest] = useState("");
   const [sourceMode, setSourceMode] = useState("saved_only");
   const [runs, setRuns] = useState([]);
@@ -120,6 +120,7 @@ export default function useResearchRuns(chatId) {
     setWorking(activeRuns.current.size > 0);
   }
   function select(id, run = null) {
+    if (selection.current !== id) onSelectionChange?.();
     fence();
     selection.current = id;
     setSelectedId(id);

@@ -969,6 +969,227 @@ for (const outcome of [
   });
 }
 
+for (const staleError of [false, true]) {
+  for (const returnToA of [false, true]) {
+    for (const staleFirst of [true, false]) {
+      test(`Research selection owns originating navigation: ${returnToA ? "A-B-A" : "A-B"}, stale ${staleError ? "error" : "success"}, ${staleFirst ? "stale" : "current"} first`, async ({
+        page,
+      }) => {
+        const previousChat = "e".repeat(32);
+        const runs = [firstId, secondId].map((id, index) => ({
+          ...recorded(id),
+          request: `Recorded request ${index ? "B" : "A"}`,
+          chat_id: index ? secondId : chatId,
+          chat_route: {
+            decision: "direct" as const,
+            direct_memory_allowed: true,
+            model: "synthetic-ollama:latest",
+          },
+        }));
+        const state = await fixture(page, runs, true);
+        const gates = [deferred(), deferred()];
+        const reads: string[] = [];
+        let confirmedChat = previousChat;
+        let base: Workspace;
+        state.workspace = async (route, workspace) => {
+          base = workspace;
+          const target = new URL(route.request().url()).searchParams.get(
+            "chat_id",
+          );
+          if (target && target !== previousChat) {
+            const index = reads.length;
+            reads.push(target);
+            if (index < gates.length) {
+              await gates[index].promise;
+              if (!index && staleError)
+                return route.fulfill({
+                  status: 503,
+                  json: { detail: "Stale origin read failed." },
+                });
+            }
+          }
+          await route.fulfill({ json: snapshot(target || confirmedChat) });
+        };
+        function snapshot(id: string): Workspace {
+          return {
+            ...base,
+            active_chat_id: id,
+            chats: [previousChat, chatId, secondId].map((id) => ({
+              ...base.chats[0],
+              id,
+              title: `Conversation ${id[0]}`,
+            })),
+          };
+        }
+        const draft =
+          "Keep this newer unsent draft and send it to the selected conversation.";
+        const input = page.getByRole("textbox", { name: "Message Maestro" });
+        const heading = page.getByRole("heading", {
+          name: "Research",
+          exact: true,
+        });
+        const origin = () =>
+          selected(page).getByRole("link", {
+            name: "Open originating conversation",
+          });
+        const expectedChat = returnToA ? chatId : secondId;
+        const expectedRun = returnToA ? firstId : secondId;
+        try {
+          await page.goto(`/?chat=${previousChat}`);
+          await input.fill(draft);
+          await page.getByRole("button", { name: "Choose model:" }).click();
+          await page
+            .getByRole("button", {
+              name: "synthetic-devstral:latest",
+              exact: true,
+            })
+            .click();
+          await page
+            .getByRole("button", { name: "Research", exact: true })
+            .click();
+          await origin().click();
+          await expect.poll(() => reads.length).toBe(1);
+          await page
+            .getByRole("button", { name: "Recorded request B" })
+            .click();
+          if (returnToA)
+            await page
+              .getByRole("button", { name: "Recorded request A" })
+              .click();
+          await expect(origin()).toHaveAttribute(
+            "href",
+            `/?chat=${expectedChat}`,
+          );
+          await origin().focus();
+          await origin().press("Enter");
+          await expect.poll(() => reads.length).toBe(2);
+          expect(reads).toEqual([chatId, expectedChat]);
+
+          async function settleStale() {
+            const response = page.waitForResponse(
+              (response) =>
+                new URL(response.url()).pathname === "/api/workspace" &&
+                new URL(response.url()).searchParams.get("chat_id") === chatId,
+            );
+            gates[0].release();
+            await (await response).finished();
+            await page.clock.runFor(100);
+          }
+          if (staleFirst) {
+            await settleStale();
+            await expect(heading).toBeVisible();
+            await expect(page).toHaveURL(
+              new RegExp(`research_run=${expectedRun}`),
+            );
+            await expect(page.getByRole("alert")).toHaveCount(0);
+            // Stale finally must not release the newer operation's busy state.
+            await expect(
+              page.getByRole("button", { name: "New chat", exact: true }),
+            ).toBeDisabled();
+            const pendingLink = selected(page).getByRole("link", {
+              name: "Opening conversation…",
+            });
+            await expect(pendingLink).toHaveAttribute("aria-disabled", "true");
+            await expect(pendingLink).toHaveAttribute(
+              "href",
+              `/?chat=${expectedChat}`,
+            );
+            await selected(page).screenshot({
+              path: test.info().outputPath("pending-origin.png"),
+            });
+          }
+          confirmedChat = expectedChat;
+          gates[1].release();
+          await expect(heading).toHaveCount(0);
+          await expect(input).toHaveValue(draft);
+          if (!staleFirst) await settleStale();
+          await expect(page.getByRole("alert")).toHaveCount(0);
+          await expect(page).toHaveURL(new RegExp(`chat=${expectedChat}$`));
+          await expect(
+            page.getByRole("button", {
+              name: "Choose model: synthetic-devstral:latest",
+              exact: true,
+            }),
+          ).toBeVisible();
+          const sends: { text: string; chat_id: string; model: string }[] = [];
+          await page.route("**/api/chat", async (route) => {
+            const body = route.request().postDataJSON();
+            sends.push(body);
+            await route.fulfill({ json: snapshot(body.chat_id) });
+          });
+          await page
+            .getByRole("button", { name: "Send message", exact: true })
+            .click();
+          await expect.poll(() => sends.length).toBe(1);
+          expect(sends[0]).toMatchObject({
+            text: draft,
+            chat_id: expectedChat,
+            model: "synthetic-devstral:latest",
+          });
+          await expect(input).toHaveValue("");
+          expect(state.reviewedPosts).toHaveLength(0);
+        } finally {
+          gates.forEach((gate) => gate.release());
+        }
+      });
+    }
+  }
+
+  test(`returning to run A does not revive its invalidated origin ${staleError ? "error" : "success"}`, async ({
+    page,
+  }) => {
+    const runs = [firstId, secondId].map((id, index) => ({
+      ...recorded(id),
+      request: `Recorded request ${index ? "B" : "A"}`,
+      chat_route: {
+        decision: "direct" as const,
+        direct_memory_allowed: true,
+        model: "synthetic-ollama:latest",
+      },
+    }));
+    const state = await fixture(page, runs, true);
+    const gate = deferred();
+    let held = false;
+    state.workspace = async (route, workspace) => {
+      if (new URL(route.request().url()).searchParams.has("chat_id")) {
+        held = true;
+        await gate.promise;
+        if (staleError)
+          return route.fulfill({
+            status: 503,
+            json: { detail: "Invalidated origin failed." },
+          });
+      }
+      await route.fulfill({ json: workspace });
+    };
+    try {
+      await open(page);
+      await selected(page)
+        .getByRole("link", { name: "Open originating conversation" })
+        .click();
+      await expect.poll(() => held).toBe(true);
+      await page.getByRole("button", { name: "Recorded request B" }).click();
+      await page.getByRole("button", { name: "Recorded request A" }).click();
+      const response = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === "/api/workspace",
+      );
+      gate.release();
+      await (await response).finished();
+      await page.clock.runFor(100);
+      await expect(
+        page.getByRole("heading", { name: "Research", exact: true }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`research_run=${firstId}`));
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "New chat", exact: true }),
+      ).toBeEnabled();
+    } finally {
+      gate.release();
+    }
+  });
+}
+
 for (const creationSucceeds of [true, false]) {
   test(`reviewed submission remembers identity before chat creation: ${creationSucceeds ? "success" : "failure"}`, async ({
     page,
