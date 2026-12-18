@@ -1,6 +1,6 @@
 # Maestro development plan
 
-Current delivery instructions and source/review identities are in [the handoff](docs/HANDOFF.md). API #69 is delivered; #61's December 18 navigation repair is verified at `aa90d24` and awaiting its fresh GitHub review before a separate human merge decision. Documentation [PR #71](https://github.com/erikmalm/maestro/pull/71) reconciles the architecture and plan with this delivery, the two inherited Research refresh follow-ups and the separately proposed live pilot. Ordinary Send and routing/model defaults are unchanged. No merge or live experiment is authorized here.
+Current delivery instructions and source/review identities are in [the handoff](docs/HANDOFF.md). API #69 is delivered; #61's December 18 navigation repair is tested at `aa90d24`, independently clear and freshly reviewed at `ecdbe76`: ready for its separate human merge decision. Documentation [PR #71](https://github.com/erikmalm/maestro/pull/71) reconciles the architecture and plan with this delivery, the two inherited Research refresh follow-ups and the separately proposed live pilot. Ordinary Send and routing/model defaults are unchanged. No merge or live experiment is authorized here.
 
 ## Historical plan and verification before API delivery
 
